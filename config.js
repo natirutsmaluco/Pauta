@@ -7,12 +7,12 @@
 // =====================================================================
 window.CONFIG = {
   // Supabase > Project Settings > API (ou "Connect"): Project URL
-  supabaseUrl: '',
+  supabaseUrl: 'https://jrlwupleyzhxbwsuugdx.supabase.co',
 
   // Supabase > Project Settings > API Keys: "Publishable key" (ou a antiga "anon public")
-  supabaseKey: '',
+  supabaseKey: 'sb_publishable_UkxfiA7IoaXZbzuHoUQQrA_DvZXZD0i',
 
   // Microsoft Entra / Azure > App registrations > o seu app: "Application (client) ID"
   // Deixe vazio se não for usar a integração com o OneNote.
-  microsoftClientId: ''
+  microsoftClientId: 'bdede00b-cf02-491a-88d2-4baec6aa179d'
 };
