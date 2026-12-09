@@ -1,0 +1,175 @@
+PAUTA (v1.0)
+Tarefas, calendário, pendências e cronogramas, bibliografia com arquivos e edital
+do mestrado. Os dados ficam on-line, então o celular e o computador veem a mesma coisa.
+
+O QUE O APP FAZ
+- Áreas: Trabalho (principal), Trabalho (freelas), Especialização (Direito do
+  Trabalho) e Projeto de mestrado. Dá para renomear, recolorir e criar outras.
+- Hoje: o que está atrasado, o que vence hoje, os próximos 7 dias, o que vem depois
+  e as próximas datas do edital. Tem campo para adicionar tarefa rápida.
+- Calendário: por dia, semana, mês e ano, com tarefas (pelo prazo), compromissos
+  e datas do edital, com filtro por área.
+- Pendências e cronogramas: lista filtrável, agrupada por área, por mês (o
+  cronograma, com barra de progresso) ou por cronograma ou etapa (ex.: "Seleção
+  2028", "TCC", "Cliente X").
+- Lembretes: cada tarefa ou compromisso pode ter data e hora de aviso.
+- Bibliografia: obras com referência ABNT montada automaticamente, situação de
+  leitura (a ler, lendo, lido, fichado), etiquetas, o arquivo anexado (PDF etc.)
+  e a página de fichamento no OneNote. Aceita colar uma lista de referências.
+- Edital: espaço para o edital do mestrado. Por enquanto ele espelha o de 2027,
+  com as datas de 2028 estimadas. Quando o oficial sair, mude a situação para
+  "Edital oficial" e corrija os campos.
+- Integrações:
+  - OneNote: cria a página de fichamento no seu caderno.
+  - Google Agenda e Outlook: em cada tarefa ou compromisso.
+  - Agenda completa em .ics.
+  - Planilhas .csv de tarefas e de bibliografia.
+  - Cópia de segurança em .json.
+- Tema claro, escuro ou automático, texto maior e opção de reduzir animações.
+
+No primeiro acesso, o app oferece carregar o cronograma da seleção 2028 e do TCC
+(31 tarefas), o edital espelho e a bibliografia do projeto (42 referências).
+
+COMO TESTAR ANTES DE CONFIGURAR
+Com o config.js vazio, o app abre em MODO DEMONSTRAÇÃO: funciona inteiro, mas
+os dados ficam só naquele aparelho e os arquivos anexados somem ao fechar.
+
+ARQUIVOS (pasta única, sem subpastas, como o Ex Libris)
+  index.html          tela e estilos
+  app.js              o aplicativo
+  dados.js            conversa com o Supabase (ou com o modo demonstração)
+  util.js             datas, agenda (.ics, Google, Outlook) e ABNT
+  onenote.js          integração com o OneNote
+  semente.js          dados iniciais oferecidos no primeiro acesso
+  config.js           SUAS CHAVES: é o único arquivo que você edita
+  sw.js               funcionamento como app instalado
+  manifest.webmanifest, icon-192.png, icon-512.png, maskable-512.png
+  supabase.sql        script que cria o banco (fica fora do site, mas pode ir junto)
+
+======================================================================
+PASSO 1. PUBLICAR NO GITHUB PAGES (uns 5 minutos)
+======================================================================
+1. Em github.com (conta natirutsmaluco), clique em "New repository".
+   Nome: pauta. Pode ser Public (o código fica público, os seus dados não).
+2. "uploading an existing file": arraste todos os arquivos desta pasta e
+   clique em "Commit changes".
+3. Settings > Pages > Source: "Deploy from a branch" > Branch: main / (root) > Save.
+4. Em um ou dois minutos o app estará em:
+      https://natirutsmaluco.github.io/pauta/
+   Guarde esse endereço: ele é usado nos passos 2 e 3.
+
+======================================================================
+PASSO 2. CRIAR O BANCO NO SUPABASE (uns 10 minutos, gratuito)
+======================================================================
+1. Entre em supabase.com > Start your project. Dá para entrar com a conta do GitHub.
+2. "New project":
+   - Nome: pauta.
+   - Database password: crie uma senha forte e guarde-a. Ela não vai no app.
+   - Region: South America (São Paulo).
+3. Com o projeto pronto, abra "SQL Editor" > "New query". Cole TODO o conteúdo
+   de supabase.sql e clique em "Run". Deve aparecer "Success".
+4. Crie o seu usuário:
+   Authentication > Users > "Add user" > "Create new user".
+   Preencha e-mail e senha e marque "Auto Confirm User".
+   É com esse e-mail e essa senha que você vai entrar no app.
+5. Feche o cadastro para mais ninguém:
+   Authentication > Sign In / Providers > desligue "Allow new users to sign up" > Save.
+   (Mesmo sem isso, cada pessoa só enxerga os próprios dados.)
+6. Endereço do site:
+   Authentication > URL Configuration > Site URL:
+   https://natirutsmaluco.github.io/pauta/
+7. Pegue as duas chaves em Project Settings > API Keys (ou no botão "Connect"):
+   - Project URL (algo como https://abcdefgh.supabase.co).
+   - Publishable key (começa com sb_publishable_). Em projetos mais antigos
+     aparece como "anon public". Serve qualquer uma das duas.
+   NUNCA use a "secret key" nem a "service_role": essas, sim, são senhas.
+
+======================================================================
+PASSO 3. LIGAR O ONENOTE (uns 10 minutos, gratuito, opcional)
+======================================================================
+O app precisa de uma "identidade" na Microsoft para pedir licença de escrever
+no seu OneNote. É parecido com o ID do Google que você fez para o backup do Ex Libris.
+
+1. Entre em https://entra.microsoft.com (ou portal.azure.com) com a MESMA conta
+   Microsoft do seu OneNote. Se o portal pedir para criar um diretório ou uma
+   conta Azure gratuita, aceite: registrar um app não tem custo.
+2. Vá em "App registrations" (Registros de aplicativo) > "New registration":
+   - Name: Pauta.
+   - Supported account types: "Accounts in any organizational directory and
+     personal Microsoft accounts" (a opção que inclui contas pessoais).
+   - Redirect URI: em "Select a platform", escolha "Single-page application (SPA)".
+     NÃO escolha "Web". O endereço é este, com a barra no final:
+        https://natirutsmaluco.github.io/pauta/
+   - Clique em "Register".
+3. Na página do app, copie o "Application (client) ID".
+4. Em "API permissions" > "Add a permission" > "Microsoft Graph" >
+   "Delegated permissions", marque Notes.ReadWrite e confirme. User.Read já
+   vem marcada. Não precisa de "client secret".
+5. No primeiro uso, a Microsoft vai pedir que você autorize o Pauta a ler e
+   escrever no seu OneNote. Aceite.
+
+======================================================================
+PASSO 4. PREENCHER O config.js
+======================================================================
+No GitHub, abra config.js > ícone de lápis (Edit) e preencha:
+   supabaseUrl:       'https://SEU-PROJETO.supabase.co',
+   supabaseKey:       'sb_publishable_...',
+   microsoftClientId: '00000000-0000-0000-0000-000000000000'
+Clique em "Commit changes". Em um minuto o app já usa a nuvem.
+(Esses três valores não são senhas. Ficar visíveis no GitHub não expõe seus dados:
+o acesso depende do login e das regras criadas pelo supabase.sql.)
+
+======================================================================
+PASSO 5. INSTALAR NO CELULAR E NO COMPUTADOR
+======================================================================
+- Android (Chrome): abra o endereço > menu ⋮ > "Instalar app"
+  (ou "Adicionar à tela inicial").
+- Computador (Chrome ou Edge): ícone de instalar na barra de endereço.
+- Entre com o e-mail e a senha do passo 2.4 em cada aparelho.
+
+======================================================================
+USO NO DIA A DIA
+======================================================================
+LEMBRETES
+- Com o app aberto ou em segundo plano, o aviso aparece como notificação
+  (ative em Ajustes > Lembretes).
+- Para alarme garantido com o app fechado, abra a tarefa e use "Adicionar à
+  agenda" (Google, Outlook ou .ics). O alarme passa a ser do calendário do celular.
+- Ajustes > Integrações > "Agenda completa (.ics)" exporta tudo de uma vez.
+
+ONENOTE
+- Na Bibliografia, "Criar fichamento no OneNote" cria a página no caderno e na
+  seção que você escolher (Ajustes > OneNote). A página já vem com a referência
+  em ABNT e os tópicos do modelo, que você pode mudar em Ajustes.
+- Para ligar uma página que já existe: no OneNote, clique com o botão direito na
+  página > "Copiar link para a página" e cole no campo "Página do OneNote" da obra.
+- A conexão com a Microsoft dura cerca de 24 horas. Depois disso, o app pede o
+  login de novo na próxima vez que for criar uma página. Isso é normal em apps
+  sem servidor.
+
+ARQUIVOS
+- Cada obra pode ter um arquivo (PDF, Word, EPUB…), até 50 MB.
+- O plano gratuito do Supabase guarda 1 GB de arquivos no total.
+
+CÓPIAS
+- Ajustes > Integrações > "Cópia de segurança (.json)". Faça de vez em quando.
+  Os arquivos anexados ficam no Supabase e não entram na cópia.
+
+PLANO GRATUITO DO SUPABASE: ATENÇÃO
+- Um projeto gratuito sem nenhum uso por 7 dias é PAUSADO. Os dados não se perdem.
+  Se o app parar de carregar depois de um tempo parado, entre em supabase.com e
+  clique em "Restore project". Usando o app toda semana, isso não acontece.
+
+ATUALIZAR O APP
+- Troque os arquivos no repositório e, no sw.js, mude V = 'pauta-v1' para
+  'pauta-v2' (e assim por diante). O app se atualiza ao abrir.
+
+SE ALGO DER ERRADO
+- "O banco ainda não foi criado": rode o supabase.sql (passo 2.3).
+- "E-mail ou senha incorretos": confira o usuário criado no passo 2.4 e se a
+  opção "Auto Confirm User" estava marcada.
+- OneNote: "plataforma Single-page application": no Azure, o endereço de
+  retorno foi cadastrado como "Web". Apague e cadastre em "Single-page
+  application" (passo 3.2).
+- OneNote: "endereço de retorno não confere": o endereço precisa ser idêntico,
+  com https e com a barra no final.

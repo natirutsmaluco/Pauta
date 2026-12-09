@@ -1,0 +1,1191 @@
+// =====================================================================
+// PAUTA · aplicativo
+// =====================================================================
+(function () {
+  'use strict';
+  const { D, esc } = U;
+  const $ = (s, r = document) => r.querySelector(s);
+  const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+  const VERSAO = '1.0.0';
+
+  const STATUS = ['A fazer', 'Em andamento', 'Feito', 'Adiado'];
+  const STATUS_BIB = ['A ler', 'Lendo', 'Lido', 'Fichado'];
+  const TIPOS_BIB = { livro: 'Livro', capitulo: 'Capítulo de livro', artigo: 'Artigo de periódico', tese: 'Tese, dissertação ou TCC', lei: 'Lei, decreto ou norma', site: 'Página da web', outro: 'Outro' };
+  const TOPICOS_PADRAO = ['Ideia central', 'Conceitos e argumentos', 'Citações (com página)', 'Diálogo com a pesquisa'];
+
+  const svg = p => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${p}</svg>`;
+  const IC = {
+    hoje: svg('<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>'),
+    calendario: svg('<rect x="3" y="4.5" width="18" height="16.5" rx="2.5"/><path d="M3 9.5h18M8 2.5v4M16 2.5v4"/>'),
+    pendencias: svg('<path d="M9 6h11M9 12h11M9 18h11"/><path d="M3.5 6l1.5 1.5L7.5 5M3.5 12l1.5 1.5L7.5 11M3.5 18l1.5 1.5L7.5 17"/>'),
+    bibliografia: svg('<path d="M4 19.5V5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2.5Z"/><path d="M6 19h13v2.5H6"/><path d="M9 7h6"/>'),
+    edital: svg('<path d="M14 2.5H6.5a2 2 0 0 0-2 2v15a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2V8Z"/><path d="M14 2.5V8h5.5M8.5 13h7M8.5 17h7"/>'),
+    ajustes: svg('<path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/>'),
+    mais: svg('<path d="M12 5v14M5 12h14"/>'),
+    ant: svg('<path d="M15 18l-6-6 6-6"/>'),
+    prox: svg('<path d="M9 18l6-6-6-6"/>'),
+    arquivo: svg('<path d="M14 2.5H6.5a2 2 0 0 0-2 2v15a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2V8Z"/><path d="M14 2.5V8h5.5"/>'),
+    nota: svg('<path d="M4 4h12l4 4v12H4z"/><path d="M8 10h8M8 14h8M8 18h5"/>'),
+    sino: svg('<path d="M6 8a6 6 0 1 1 12 0c0 7 3 8 3 8H3s3-1 3-8"/><path d="M10 20a2 2 0 0 0 4 0"/>')
+  };
+  const VISTAS = [
+    ['hoje', 'Hoje'], ['calendario', 'Calendário'], ['pendencias', 'Pendências'],
+    ['bibliografia', 'Bibliografia'], ['edital', 'Edital'], ['ajustes', 'Ajustes']
+  ];
+
+  const S = {
+    db: null, areas: [], tarefas: [], eventos: [], bibliografia: [], editais: [], prefs: {},
+    vista: 'hoje', mapa: new Map(), carregadoEm: 0,
+    cal: { modo: 'mes', ref: new Date(), area: 'todas' },
+    pend: { busca: '', area: 'todas', status: 'abertas', agrupar: 'area' },
+    bib: { busca: '', area: 'todas', status: 'todos', tipo: 'todos' }
+  };
+
+  // ------------------------------------------------------------------
+  // utilidades de interface
+  // ------------------------------------------------------------------
+  function toast(msg, op = {}) {
+    if (typeof op === 'string') op = { tipo: op };
+    const el = document.createElement('div');
+    el.className = 'toast' + (op.tipo === 'erro' ? ' erro' : '');
+    el.innerHTML = `<span>${esc(msg)}</span>`;
+    if (op.acao) {
+      const b = document.createElement(op.href ? 'a' : 'button');
+      b.textContent = op.acao;
+      if (op.href) { b.href = op.href; b.target = '_blank'; b.rel = 'noopener'; b.style.color = 'inherit'; b.style.fontWeight = '700'; }
+      else b.onclick = () => { el.remove(); op.fn && op.fn(); };
+      el.appendChild(b);
+    }
+    $('#toast').appendChild(el);
+    setTimeout(() => el.remove(), op.duracao || (op.tipo === 'erro' ? 8000 : 4500));
+  }
+
+  function sinc(estado) {
+    const el = $('.sinc'); if (!el) return;
+    if (S.db && S.db.modo === 'demo') estado = 'demo';
+    el.dataset.estado = estado;
+    el.textContent = { ok: 'Sincronizado', salvando: 'Salvando…', erro: 'Erro ao salvar', demo: 'Modo demonstração' }[estado] || '';
+  }
+
+  function baixar(nome, conteudo, tipo) {
+    const blob = conteudo instanceof Blob ? conteudo : new Blob([conteudo], { type: tipo });
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = nome;
+    document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+  }
+
+  function dialogo({ titulo, corpo, rodape, aoAbrir, aoEnviar }) {
+    const dlg = $('#dlg'), f = $('#dlg-form');
+    f.innerHTML = `<header><h2 id="dlg-tit">${esc(titulo)}</h2><button type="button" class="btn pequeno" data-fechar aria-label="Fechar">✕</button></header>
+      <div class="conteudo">${corpo}</div><footer>${rodape || '<button class="btn" type="button" data-fechar>Fechar</button>'}</footer>`;
+    f.onsubmit = async ev => {
+      ev.preventDefault();
+      if (!f.reportValidity()) return;
+      const btn = ev.submitter; if (btn) btn.disabled = true;
+      try { const r = aoEnviar ? await aoEnviar(f, btn && btn.value) : true; if (r !== false) dlg.close(); }
+      catch (e) { toast(e.message, 'erro'); }
+      finally { if (btn) btn.disabled = false; }
+    };
+    f.onclick = ev => { if (ev.target.closest('[data-fechar]')) { ev.preventDefault(); dlg.close(); } };
+    if (dlg.open) dlg.close();
+    dlg.showModal();
+    const primeiro = f.querySelector('.conteudo input:not([type=hidden]):not([type=checkbox]), .conteudo textarea, .conteudo select');
+    if (primeiro && window.matchMedia('(min-width: 900px)').matches) primeiro.focus();
+    if (aoAbrir) aoAbrir(f);
+    return f;
+  }
+  function confirmar(texto, botao = 'Confirmar') {
+    return new Promise(res => {
+      let ok = false;
+      dialogo({ titulo: 'Confirmar', corpo: `<p>${esc(texto)}</p>`,
+        rodape: `<button class="btn" type="button" data-fechar>Cancelar</button><button class="btn primario" value="ok">${esc(botao)}</button>`,
+        aoEnviar: () => { ok = true; } });
+      $('#dlg').addEventListener('close', () => res(ok), { once: true });
+    });
+  }
+
+  const vazioParaNulo = o => { for (const k in o) if (o[k] === '') o[k] = null; return o; };
+  const areaDe = id => S.areas.find(a => a.id === id) || { nome: 'Sem área', cor: '#8a94a0' };
+  const corDe = id => areaDe(id).cor;
+  const primeiraArea = () => (S.areas[0] || {}).id || null;
+  const opcoesAreas = (sel, todas) => (todas ? `<option value="todas"${sel === 'todas' ? ' selected' : ''}>Todas as áreas</option>` : '') +
+    S.areas.map(a => `<option value="${a.id}"${a.id === sel ? ' selected' : ''}>${esc(a.nome)}</option>`).join('') +
+    (todas ? '' : `<option value=""${!sel ? ' selected' : ''}>Sem área</option>`);
+  const opcoes = (lista, sel) => lista.map(v => `<option${v === sel ? ' selected' : ''}>${esc(v)}</option>`).join('');
+  const passaArea = (id, filtro) => filtro === 'todas' || (filtro || 'todas') === 'todas' || id === filtro;
+  const porPrazo = (a, b) => (a.prazo || '9999').localeCompare(b.prazo || '9999') || (a.hora || '').localeCompare(b.hora || '') || a.titulo.localeCompare(b.titulo, 'pt-BR');
+  const capital = s => s.charAt(0).toUpperCase() + s.slice(1);
+
+  // ------------------------------------------------------------------
+  // dados
+  // ------------------------------------------------------------------
+  async function carregar(silencioso) {
+    try {
+      if (!silencioso) sinc('salvando');
+      const [areas, tarefas, eventos, bibliografia, editais, prefs] = await Promise.all([
+        S.db.listar('areas'), S.db.listar('tarefas'), S.db.listar('eventos'),
+        S.db.listar('bibliografia'), S.db.listar('editais'), S.db.lerPrefs()]);
+      Object.assign(S, { areas, tarefas, eventos, bibliografia, editais, prefs, carregadoEm: Date.now() });
+      sinc('ok');
+      return true;
+    } catch (e) {
+      sinc('erro');
+      toast(e.message, 'erro');
+      return false;
+    }
+  }
+
+  async function gravar(tabela, dados, id) {
+    sinc('salvando');
+    try {
+      let linha;
+      if (id) { linha = await S.db.atualizar(tabela, id, dados); S[tabela] = S[tabela].map(x => x.id === id ? linha : x); }
+      else { linha = await S.db.inserir(tabela, dados); S[tabela].push(linha); }
+      sinc('ok'); render(); return linha;
+    } catch (e) { sinc('erro'); throw e; }
+  }
+  async function apagar(tabela, id) {
+    sinc('salvando');
+    try { await S.db.remover(tabela, id); S[tabela] = S[tabela].filter(x => x.id !== id); sinc('ok'); render(); }
+    catch (e) { sinc('erro'); toast(e.message, 'erro'); }
+  }
+  async function gravarPrefs(patch) {
+    S.prefs = { ...S.prefs, ...patch };
+    try { await S.db.gravarPrefs(S.prefs); } catch (e) { toast(e.message, 'erro'); }
+  }
+
+  // mapa data -> itens (tarefas, compromissos, datas de edital)
+  function montarMapa() {
+    const m = new Map();
+    const add = (iso, it) => { if (!m.has(iso)) m.set(iso, []); m.get(iso).push(it); };
+    for (const t of S.tarefas) if (t.prazo) add(t.prazo.slice(0, 10), { tipo: 'tarefa', id: t.id, titulo: t.titulo, hora: D.hora(t.hora), cor: corDe(t.area_id), area: t.area_id, feito: t.status === 'Feito' });
+    for (const e of S.eventos) {
+      const ini = D.data(e.inicio), fim = D.data(e.fim || e.inicio);
+      let d = ini, n = 0;
+      while (d <= fim && n < 62) {
+        const iso = D.iso(d);
+        add(iso, { tipo: 'evento', id: e.id, titulo: e.titulo, hora: (!e.dia_inteiro && iso === D.iso(ini)) ? e.inicio.slice(11, 16) : '', cor: corDe(e.area_id), area: e.area_id });
+        d = D.soma(d, 1); n++;
+      }
+    }
+    for (const ed of S.editais) for (const dt of (ed.datas || [])) if (dt.data)
+      add(dt.data, { tipo: 'edital', id: ed.id, titulo: 'Edital: ' + dt.rotulo, hora: '', cor: ed.area_id ? corDe(ed.area_id) : '#b4472f', area: ed.area_id, estimada: dt.estimada });
+    for (const lista of m.values()) lista.sort((a, b) => (a.hora || '').localeCompare(b.hora || '') || (a.tipo === 'tarefa') - (b.tipo === 'tarefa'));
+    S.mapa = m;
+  }
+  const itensDoDia = (iso, area) => (S.mapa.get(iso) || []).filter(i => passaArea(i.area, area));
+
+  // ------------------------------------------------------------------
+  // pedaços de HTML
+  // ------------------------------------------------------------------
+  function topo(titulo, sub, acoes = '') {
+    return `<div class="topo"><div><h1>${esc(titulo)}</h1>${sub ? `<div class="sub">${sub}</div>` : ''}</div><div class="acoes">${acoes}</div></div>
+      ${S.db.modo === 'demo' ? `<div class="faixa-demo"><b>Modo demonstração.</b> Os dados ficam só neste aparelho. Para sincronizar celular e computador, siga o LEIA-ME.txt e preencha o config.js.</div>` : ''}`;
+  }
+
+  function linhaTarefa(t) {
+    const a = areaDe(t.area_id), feito = t.status === 'Feito';
+    const atrasada = !feito && t.prazo && t.prazo < D.hoje();
+    const prazo = t.prazo ? `<span class="${atrasada ? 'atrasada' : ''}">${atrasada ? 'atrasada · ' : ''}${D.relativo(t.prazo)}${t.hora ? ' às ' + D.hora(t.hora) : ''}</span>` : '<span>sem prazo</span>';
+    return `<div class="item tarefa${feito ? ' feito' : ''}" data-abrir="tarefa:${t.id}" tabindex="0">
+      <button class="check" type="button" data-acao="alternar" data-id="${t.id}" aria-pressed="${feito}" aria-label="${feito ? 'Reabrir' : 'Concluir'}: ${esc(t.titulo)}"></button>
+      <div class="corpo"><div class="titulo">${esc(t.titulo)}</div>
+      <div class="meta"><span class="ponto" style="--c:${a.cor}"></span>${esc(a.nome)} · ${prazo}
+        ${t.status === 'Em andamento' || t.status === 'Adiado' ? `· <span class="pilula${t.status === 'Adiado' ? ' aviso' : ''}">${t.status}</span>` : ''}
+        ${t.lembrete && !feito ? `· <span title="Lembrete">${IC.sino.replace('<svg', '<svg style="width:13px;height:13px;vertical-align:-2px"')} ${D.curta(t.lembrete)} ${t.lembrete.slice(11, 16)}</span>` : ''}
+        ${t.cronograma ? `· ${esc(t.cronograma)}` : ''}</div></div></div>`;
+  }
+
+  function linhaEvento(e, iso) {
+    const a = areaDe(e.area_id);
+    const hora = e.dia_inteiro ? 'dia todo' : `${e.inicio.slice(11, 16)}${e.fim ? '–' + e.fim.slice(11, 16) : ''}`;
+    return `<div class="item" data-abrir="evento:${e.id}" tabindex="0"><span class="marcador" style="--c:${a.cor}"></span>
+      <div class="corpo"><div class="titulo">${esc(e.titulo)}</div><div class="meta"><span class="hora">${hora}</span>${iso && iso !== D.hoje() ? ' · ' + D.relativo(iso) : ''} · ${esc(a.nome)}${e.local ? ' · ' + esc(e.local) : ''}</div></div></div>`;
+  }
+
+  function chipItem(i, longo) {
+    return `<div class="ev${i.feito ? ' feito' : ''}" style="--c:${i.cor}" data-abrir="${i.tipo}:${i.id}" title="${esc(i.titulo)}">${i.hora ? `<span class="hora">${i.hora}</span>` : ''}${i.tipo === 'tarefa' && longo ? (i.feito ? '✓ ' : '○ ') : ''}${esc(i.titulo)}</div>`;
+  }
+
+  // ------------------------------------------------------------------
+  // HOJE
+  // ------------------------------------------------------------------
+  function vHoje() {
+    const hoje = D.hoje(), fim7 = D.iso(D.soma(new Date(), 7));
+    const abertas = S.tarefas.filter(t => t.status !== 'Feito');
+    const atrasadas = abertas.filter(t => t.prazo && t.prazo < hoje).sort(porPrazo);
+    const deHoje = abertas.filter(t => t.prazo === hoje).sort(porPrazo);
+    const prox = abertas.filter(t => t.prazo > hoje && t.prazo <= fim7).sort(porPrazo);
+    const semPrazo = abertas.filter(t => !t.prazo);
+    const adiante = abertas.filter(t => t.prazo > fim7).sort(porPrazo).slice(0, 4);
+    const evHoje = S.eventos.filter(e => (e.inicio.slice(0, 10) <= hoje && (e.fim || e.inicio).slice(0, 10) >= hoje)).sort((a, b) => a.inicio.localeCompare(b.inicio));
+    const evProx = S.eventos.filter(e => e.inicio.slice(0, 10) > hoje && e.inicio.slice(0, 10) <= fim7).sort((a, b) => a.inicio.localeCompare(b.inicio));
+    const datas = [];
+    for (const ed of S.editais) for (const dt of ed.datas || []) if (dt.data >= hoje && D.diasEntre(hoje, dt.data) <= 90) datas.push({ ...dt, ed });
+    datas.sort((a, b) => a.data.localeCompare(b.data));
+    const lista = (arr, f, vazio) => arr.length ? `<div class="lista">${arr.map(f).join('')}</div>` : `<p class="vazio">${vazio}</p>`;
+
+    return topo('Hoje', capital(D.longa(new Date())), `<button class="btn" data-acao="novo-evento">${IC.mais} Compromisso</button>`) + `
+      <form class="rapido" data-form="rapido" aria-label="Adicionar tarefa rápida">
+        <input type="text" name="titulo" placeholder="Nova tarefa…" aria-label="Nova tarefa" required>
+        <select name="area_id" aria-label="Área">${opcoesAreas(primeiraArea())}</select>
+        <input type="date" name="prazo" value="${hoje}" aria-label="Prazo">
+        <button class="btn primario" type="submit">${IC.mais} Adicionar</button>
+      </form>
+      <div class="colunas">
+        ${atrasadas.length ? `<section class="cartao"><h2><span class="atrasada">Atrasadas</span> <span class="n">${atrasadas.length}</span></h2>${lista(atrasadas, linhaTarefa)}</section>` : ''}
+        <section class="cartao"><h2>Para hoje <span class="n">${deHoje.length + evHoje.length}</span></h2>
+          ${evHoje.length ? `<div class="lista">${evHoje.map(e => linhaEvento(e, hoje)).join('')}</div>` : ''}
+          ${lista(deHoje, linhaTarefa, evHoje.length ? '' : 'Nada com prazo para hoje.')}</section>
+        <section class="cartao"><h2>Próximos 7 dias <span class="n">${prox.length + evProx.length}</span></h2>
+          ${evProx.length ? `<div class="lista">${evProx.map(e => linhaEvento(e, e.inicio.slice(0, 10))).join('')}</div>` : ''}
+          ${lista(prox, linhaTarefa, evProx.length ? '' : 'Semana livre de prazos.')}</section>
+        ${adiante.length ? `<section class="cartao"><h2>Mais adiante</h2>${lista(adiante, linhaTarefa)}</section>` : ''}
+        ${datas.length ? `<section class="cartao"><h2>Edital: próximas datas</h2><div class="lista">${datas.slice(0, 5).map(d => `
+          <div class="item" data-ir="edital"><span class="marcador" style="--c:${d.ed.area_id ? corDe(d.ed.area_id) : '#b4472f'}"></span><div class="corpo"><div class="titulo">${esc(d.rotulo)}</div>
+          <div class="meta">${D.curta(d.data)} · ${D.relativo(d.data)}${d.estimada ? ' · <span class="pilula aviso">estimada</span>' : ''}</div></div></div>`).join('')}</div></section>` : ''}
+        <section class="cartao"><h2>Por área</h2><div class="chips">${S.areas.map(a => {
+          const n = abertas.filter(t => t.area_id === a.id).length;
+          return `<button class="chip" data-acao="ver-area" data-id="${a.id}"><span class="ponto" style="--c:${a.cor}"></span>${esc(a.nome)} <span class="n">${n}</span></button>`;
+        }).join('')}</div>
+        ${semPrazo.length ? `<p class="vazio" style="margin-top:10px">${semPrazo.length} tarefa(s) abertas sem prazo.</p>` : ''}</section>
+      </div>`;
+  }
+
+  // ------------------------------------------------------------------
+  // CALENDÁRIO
+  // ------------------------------------------------------------------
+  function vCalendario() {
+    const c = S.cal, ref = c.ref;
+    let titulo = '';
+    if (c.modo === 'dia') titulo = capital(D.fmt(ref, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }));
+    if (c.modo === 'semana') { const i = D.inicioSemana(ref), f = D.soma(i, 6); titulo = `${D.fmt(i, { day: 'numeric', month: 'short' })} – ${D.fmt(f, { day: 'numeric', month: 'short', year: 'numeric' })}`; }
+    if (c.modo === 'mes') titulo = D.mesAno(ref);
+    if (c.modo === 'ano') titulo = String(ref.getFullYear());
+    const modos = [['dia', 'Dia'], ['semana', 'Semana'], ['mes', 'Mês'], ['ano', 'Ano']];
+    let corpo = '';
+    if (c.modo === 'mes') corpo = calMes(ref);
+    if (c.modo === 'semana') corpo = calSemana(ref);
+    if (c.modo === 'dia') corpo = calDia(ref);
+    if (c.modo === 'ano') corpo = calAno(ref);
+    return topo('Calendário', '', `<button class="btn" data-acao="novo-evento" data-dia="${D.iso(ref)}">${IC.mais} Compromisso</button><button class="btn primario" data-acao="nova-tarefa" data-dia="${D.iso(ref)}">${IC.mais} Tarefa</button>`) + `
+      <div class="cal-barra">
+        <div class="nav"><button class="btn pequeno" data-acao="cal-ant" aria-label="Anterior">${IC.ant}</button>
+          <button class="btn pequeno" data-acao="cal-hoje">Hoje</button>
+          <button class="btn pequeno" data-acao="cal-prox" aria-label="Próximo">${IC.prox}</button>
+          <h2 aria-live="polite">${esc(titulo)}</h2></div>
+        <div class="acoes"><select data-filtro="cal-area" aria-label="Filtrar por área" style="width:auto">${opcoesAreas(c.area, true)}</select>
+          <div class="seg" role="group" aria-label="Visualização">${modos.map(([m, r]) => `<button type="button" data-acao="cal-modo" data-modo="${m}" aria-pressed="${c.modo === m}">${r}</button>`).join('')}</div></div>
+      </div>${corpo}`;
+  }
+
+  function calMes(ref) {
+    const prim = new Date(ref.getFullYear(), ref.getMonth(), 1);
+    const ini = D.inicioSemana(prim);
+    const diasNoMes = new Date(ref.getFullYear(), ref.getMonth() + 1, 0).getDate();
+    const semanas = Math.ceil((prim.getDay() + diasNoMes) / 7);
+    const hoje = D.hoje();
+    let h = `<div class="mes">${D.semanaCurta.map(s => `<div class="cab">${s}</div>`).join('')}`;
+    for (let i = 0; i < semanas * 7; i++) {
+      const d = D.soma(ini, i), iso = D.iso(d), its = itensDoDia(iso, S.cal.area);
+      h += `<div class="dia${d.getMonth() !== ref.getMonth() ? ' fora' : ''}${iso === hoje ? ' hoje' : ''}" data-acao="cal-dia" data-dia="${iso}" role="button" tabindex="0" aria-label="${D.longa(d)}${its.length ? ', ' + its.length + ' itens' : ''}">
+        <span class="num">${d.getDate()}</span>${its.slice(0, 3).map(i => chipItem(i)).join('')}${its.length > 3 ? `<span class="mais">+${its.length - 3}</span>` : ''}</div>`;
+    }
+    return h + '</div>';
+  }
+
+  function calSemana(ref) {
+    const ini = D.inicioSemana(ref), hoje = D.hoje();
+    let h = '<div class="semana">';
+    for (let i = 0; i < 7; i++) {
+      const d = D.soma(ini, i), iso = D.iso(d), its = itensDoDia(iso, S.cal.area);
+      h += `<div class="col${iso === hoje ? ' hoje' : ''}"><header><button class="btn pequeno" style="border:0;padding:0 4px" data-acao="cal-dia" data-dia="${iso}">${D.semanaCurta[d.getDay()]} ${d.getDate()}</button>
+        <button class="btn pequeno" data-acao="nova-tarefa" data-dia="${iso}" aria-label="Nova tarefa em ${D.longa(d)}">${IC.mais}</button></header>
+        ${its.length ? its.map(i => chipItem(i, true)).join('') : '<span class="vazio" style="font-size:.8rem">—</span>'}</div>`;
+    }
+    return h + '</div>';
+  }
+
+  function calDia(ref) {
+    const iso = D.iso(ref), its = itensDoDia(iso, S.cal.area);
+    const semHora = its.filter(i => !i.hora), comHora = its.filter(i => i.hora);
+    const linha = i => `<div class="linha-h"><span class="hora">${i.hora || ''}</span><div style="flex:1">${chipItem(i, true)}</div></div>`;
+    return `<div class="cartao diaview">
+      <div class="acoes" style="margin-bottom:10px"><button class="btn pequeno" data-acao="nova-tarefa" data-dia="${iso}">${IC.mais} Tarefa neste dia</button>
+      <button class="btn pequeno" data-acao="novo-evento" data-dia="${iso}">${IC.mais} Compromisso</button></div>
+      ${!its.length ? '<p class="vazio">Nada marcado para este dia.</p>' : ''}
+      ${semHora.length ? `<h3 style="font-size:.85rem;color:var(--suave);margin:6px 0">Dia todo e prazos</h3>${semHora.map(linha).join('')}` : ''}
+      ${comHora.length ? `<h3 style="font-size:.85rem;color:var(--suave);margin:14px 0 6px">Com horário</h3>${comHora.map(linha).join('')}` : ''}</div>`;
+  }
+
+  function calAno(ref) {
+    const y = ref.getFullYear(), hoje = D.hoje();
+    let h = '<div class="ano">';
+    for (let m = 0; m < 12; m++) {
+      const prim = new Date(y, m, 1), dias = new Date(y, m + 1, 0).getDate();
+      h += `<div class="mini"><h3 data-acao="cal-mes" data-dia="${D.iso(prim)}">${capital(D.fmt(prim, { month: 'long' }))}</h3><div class="g">${['D', 'S', 'T', 'Q', 'Q', 'S', 'S'].map(l => `<span class="c">${l}</span>`).join('')}${'<span></span>'.repeat(prim.getDay())}`;
+      for (let d = 1; d <= dias; d++) {
+        const iso = D.iso(new Date(y, m, d)), its = itensDoDia(iso, S.cal.area);
+        h += `<button type="button" class="${its.length ? 'tem' : ''}${iso === hoje ? ' hoje' : ''}" style="--c:${its.length ? its[0].cor : 'transparent'}" data-acao="cal-dia" data-dia="${iso}" aria-label="${d} de ${D.fmt(prim, { month: 'long' })}${its.length ? ', ' + its.length + ' itens' : ''}">${d}</button>`;
+      }
+      h += '</div></div>';
+    }
+    return h + '</div>';
+  }
+
+  function moverCal(dir) {
+    const c = S.cal, r = c.ref;
+    if (c.modo === 'dia') c.ref = D.soma(r, dir);
+    if (c.modo === 'semana') c.ref = D.soma(r, 7 * dir);
+    if (c.modo === 'mes') c.ref = D.somaMes(r, dir);
+    if (c.modo === 'ano') c.ref = new Date(r.getFullYear() + dir, r.getMonth(), 1);
+    render();
+  }
+
+  // ------------------------------------------------------------------
+  // PENDÊNCIAS E CRONOGRAMAS
+  // ------------------------------------------------------------------
+  function vPendencias() {
+    const p = S.pend, hoje = D.hoje();
+    const busca = p.busca.trim().toLowerCase();
+    const base = S.tarefas.filter(t => passaArea(t.area_id, p.area) &&
+      (!busca || [t.titulo, t.notas, t.cronograma, t.entregavel].some(x => (x || '').toLowerCase().includes(busca))));
+    const lista = base.filter(t => {
+      if (p.status === 'abertas') return t.status !== 'Feito';
+      if (p.status === 'atrasadas') return t.status !== 'Feito' && t.prazo && t.prazo < hoje;
+      if (p.status === 'semana') return t.status !== 'Feito' && t.prazo && t.prazo <= D.iso(D.soma(new Date(), 7));
+      if (p.status === 'feitas') return t.status === 'Feito';
+      return true;
+    }).sort(porPrazo);
+
+    const grupos = new Map();
+    const chave = t => p.agrupar === 'area' ? (t.area_id || '') : p.agrupar === 'mes' ? (t.prazo ? t.prazo.slice(0, 7) : 'zzz') : (t.cronograma || '￿');
+    if (p.agrupar === 'area') for (const a of S.areas) grupos.set(a.id, []);
+    for (const t of lista) { const k = chave(t); if (!grupos.has(k)) grupos.set(k, []); grupos.get(k).push(t); }
+    let ordem = [...grupos.keys()];
+    if (p.agrupar !== 'area') ordem.sort();
+
+    const rotulo = k => {
+      if (p.agrupar === 'area') return k ? esc(areaDe(k).nome) : 'Sem área';
+      if (p.agrupar === 'mes') return k === 'zzz' ? 'Sem prazo' : esc(D.mesAno(D.data(k + '-01')));
+      return k === '￿' ? 'Sem cronograma' : esc(k);
+    };
+    const progresso = k => { const todas = base.filter(t => chave(t) === k); const f = todas.filter(t => t.status === 'Feito').length; return { f, n: todas.length }; };
+
+    const html = ordem.filter(k => grupos.get(k).length).map(k => {
+      const its = grupos.get(k); const pr = progresso(k);
+      return `<section class="grupo"><header>${p.agrupar === 'area' ? `<span class="ponto" style="--c:${k ? corDe(k) : '#8a94a0'}"></span>` : ''}
+        <h3>${rotulo(k)}</h3><span class="pilula">${its.length}</span>
+        ${pr.n ? `<span class="barra" title="${pr.f} de ${pr.n} feitas"><i style="width:${Math.round(100 * pr.f / pr.n)}%"></i></span><span class="vazio" style="padding:0;font-size:.8rem">${pr.f}/${pr.n} feitas</span>` : ''}</header>
+        <div class="cartao" style="padding:6px 12px"><div class="lista">${its.map(linhaTarefa).join('')}</div></div></section>`;
+    }).join('');
+
+    return topo('Pendências e cronogramas', `${lista.length} tarefa(s)`, `<button class="btn primario" data-acao="nova-tarefa">${IC.mais} Nova tarefa</button>`) + `
+      <div class="filtros">
+        <input type="search" data-filtro="pend-busca" placeholder="Buscar…" value="${esc(p.busca)}" aria-label="Buscar tarefas">
+        <select data-filtro="pend-area" aria-label="Área">${opcoesAreas(p.area, true)}</select>
+        <select data-filtro="pend-status" aria-label="Situação">
+          ${[['abertas', 'Abertas'], ['atrasadas', 'Atrasadas'], ['semana', 'Até 7 dias'], ['todas', 'Todas'], ['feitas', 'Feitas']].map(([v, r]) => `<option value="${v}"${p.status === v ? ' selected' : ''}>${r}</option>`).join('')}</select>
+        <select data-filtro="pend-agrupar" aria-label="Agrupar">
+          ${[['area', 'Agrupar por área'], ['mes', 'Cronograma por mês'], ['cronograma', 'Agrupar por cronograma']].map(([v, r]) => `<option value="${v}"${p.agrupar === v ? ' selected' : ''}>${r}</option>`).join('')}</select>
+      </div>
+      ${html || '<p class="vazio">Nenhuma tarefa com esses filtros.</p>'}`;
+  }
+
+  // ------------------------------------------------------------------
+  // BIBLIOGRAFIA
+  // ------------------------------------------------------------------
+  function vBibliografia() {
+    const b = S.bib, busca = b.busca.trim().toLowerCase();
+    const lista = S.bibliografia.filter(o => passaArea(o.area_id, b.area) &&
+      (b.status === 'todos' || o.status === b.status) && (b.tipo === 'todos' || o.tipo === b.tipo) &&
+      (!busca || [o.autores, o.titulo, o.subtitulo, o.referencia_livre, o.tags, o.notas, o.ano].some(x => (x || '').toLowerCase().includes(busca))))
+      .sort((x, y) => U.abntTexto(x).localeCompare(U.abntTexto(y), 'pt-BR'));
+
+    const card = o => {
+      const a = areaDe(o.area_id);
+      const st = { 'A ler': '', 'Lendo': 'aviso', 'Lido': 'ok', 'Fichado': 'ok' }[o.status] || '';
+      return `<article class="item obra" data-abrir="obra:${o.id}" tabindex="0"><span class="marcador" style="--c:${a.cor}"></span><div class="corpo">
+        <div class="ref">${U.abnt(o)}</div>
+        <div class="meta"><span class="pilula ${st}">${esc(o.status)}</span> ${esc(TIPOS_BIB[o.tipo] || o.tipo)} · ${esc(a.nome)}${o.tags ? ' · ' + esc(o.tags) : ''}</div>
+        <div class="acoes">
+          ${o.arquivo_path ? `<button class="btn pequeno" type="button" data-acao="abrir-arquivo" data-tabela="bibliografia" data-id="${o.id}">${IC.arquivo} ${esc((o.arquivo_nome || 'Arquivo').slice(0, 28))}</button>` : ''}
+          ${o.onenote_url || o.onenote_web_url ? `<a class="btn pequeno" href="${esc(o.onenote_url || o.onenote_web_url)}" target="_blank" rel="noopener">${IC.nota} Fichamento</a>
+              ${o.onenote_web_url && o.onenote_url && o.onenote_web_url !== o.onenote_url ? `<a class="btn pequeno" href="${esc(o.onenote_web_url)}" target="_blank" rel="noopener">na web</a>` : ''}`
+            : (OneNote.configurado() ? `<button class="btn pequeno" type="button" data-acao="criar-fichamento" data-id="${o.id}">${IC.nota} Criar fichamento no OneNote</button>` : '')}
+        </div></div></article>`;
+    };
+    const cont = st => S.bibliografia.filter(o => o.status === st).length;
+    return topo('Bibliografia', `${S.bibliografia.length} obra(s) · ${STATUS_BIB.map(s => `${cont(s)} ${s.toLowerCase()}`).join(' · ')}`,
+      `<button class="btn" data-acao="colar-refs">Colar referências</button><button class="btn primario" data-acao="nova-obra">${IC.mais} Nova obra</button>`) + `
+      <div class="filtros">
+        <input type="search" data-filtro="bib-busca" placeholder="Buscar autor, título, etiqueta…" value="${esc(b.busca)}" aria-label="Buscar na bibliografia">
+        <select data-filtro="bib-area" aria-label="Área">${opcoesAreas(b.area, true)}</select>
+        <select data-filtro="bib-status" aria-label="Situação de leitura"><option value="todos">Todas as situações</option>${STATUS_BIB.map(s => `<option${b.status === s ? ' selected' : ''}>${s}</option>`).join('')}</select>
+        <select data-filtro="bib-tipo" aria-label="Tipo"><option value="todos">Todos os tipos</option>${Object.entries(TIPOS_BIB).map(([k, v]) => `<option value="${k}"${b.tipo === k ? ' selected' : ''}>${v}</option>`).join('')}</select>
+      </div>
+      <div class="cartao" style="padding:6px 12px">${lista.length ? `<div class="lista">${lista.map(card).join('')}</div>` : '<p class="vazio" style="padding:14px 6px">Nenhuma obra aqui ainda.</p>'}</div>`;
+  }
+
+  // ------------------------------------------------------------------
+  // EDITAL
+  // ------------------------------------------------------------------
+  function vEdital() {
+    const hoje = D.hoje();
+    const card = ed => {
+      const datas = [...(ed.datas || [])].sort((a, b) => (a.data || '').localeCompare(b.data || ''));
+      const oficial = ed.situacao === 'oficial';
+      return `<section class="cartao" style="margin-bottom:16px">
+        <div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;align-items:flex-start">
+          <div><h2 style="font-size:1.2rem;margin-bottom:6px">${esc(ed.titulo)}</h2>
+          <span class="pilula ${oficial ? 'ok' : 'aviso'}">${oficial ? 'Edital oficial' : 'Espelho do edital anterior'}</span>
+          ${ed.area_id ? `<span class="pilula"><span class="ponto" style="--c:${corDe(ed.area_id)}"></span> ${esc(areaDe(ed.area_id).nome)}</span>` : ''}</div>
+          <div class="acoes"><button class="btn pequeno" data-acao="ics-edital" data-id="${ed.id}">Datas para a agenda (.ics)</button>
+          <button class="btn pequeno" data-acao="editar-edital" data-id="${ed.id}">Editar</button></div></div>
+        <div class="grade" style="margin-top:16px">
+          ${[['Orientador', ed.orientador], ['Subárea', ed.subarea], ['Vagas', ed.vagas], ['Categoria', ed.categoria]].filter(x => x[1]).map(([k, v]) => `<div><div class="campo"><span>${k}</span></div><div>${esc(v)}</div></div>`).join('')}
+        </div>
+        ${ed.criterios ? `<div style="margin-top:14px"><div class="campo"><span>Critérios</span></div><p style="margin:4px 0 0">${esc(ed.criterios)}</p></div>` : ''}
+        <div style="margin-top:16px"><div class="campo"><span>Datas</span></div>
+          ${datas.length ? `<div class="lista">${datas.map(d => `<div class="item" style="cursor:default"><span class="marcador" style="--c:${d.data < hoje ? 'var(--linha)' : 'var(--destaque)'}"></span>
+            <div class="corpo"><div class="titulo">${esc(d.rotulo)}</div><div class="meta">${d.data ? D.fmt(D.data(d.data), { day: '2-digit', month: '2-digit', year: 'numeric' }) + (Math.abs(D.diasEntre(hoje, d.data)) <= 30 ? ' · ' + D.relativo(d.data) : '') : 'sem data'}${d.estimada ? ' · <span class="pilula aviso">estimada</span>' : ''}</div></div></div>`).join('')}</div>` : '<p class="vazio">Nenhuma data.</p>'}</div>
+        ${ed.links ? `<div style="margin-top:14px"><div class="campo"><span>Links</span></div>${ed.links.split(/\s*\n\s*/).filter(Boolean).map(l => `<div style="overflow-wrap:anywhere"><a href="${esc(l)}" target="_blank" rel="noopener">${esc(l.replace(/^https?:\/\//, ''))}</a></div>`).join('')}</div>` : ''}
+        ${ed.arquivo_path ? `<div style="margin-top:14px"><button class="btn pequeno" data-acao="abrir-arquivo" data-tabela="editais" data-id="${ed.id}">${IC.arquivo} ${esc(ed.arquivo_nome || 'PDF do edital')}</button></div>` : ''}
+        ${ed.notas ? `<div class="aviso-box" style="margin-top:14px;white-space:pre-line">${esc(ed.notas)}</div>` : ''}
+      </section>`;
+    };
+    return topo('Edital', 'Seleção do mestrado: o edital vigente ou, até ele sair, o espelho do anterior.', `<button class="btn primario" data-acao="novo-edital">${IC.mais} Novo edital</button>`) +
+      (S.editais.length ? S.editais.map(card).join('') : '<p class="vazio">Nenhum edital cadastrado.</p>');
+  }
+
+  // ------------------------------------------------------------------
+  // AJUSTES
+  // ------------------------------------------------------------------
+  function vAjustes() {
+    const ap = aparencia();
+    const on = S.prefs.onenote || {};
+    const notif = 'Notification' in window ? Notification.permission : 'indisponivel';
+    return topo('Ajustes', `Pauta ${VERSAO}`) + `<div class="colunas">
+      <section class="cartao"><h2>Conta</h2>
+        ${S.db.modo === 'demo'
+          ? `<p class="vazio">Modo demonstração: nada sai deste aparelho. Para usar no celular e no computador com os mesmos dados, preencha o config.js (veja o LEIA-ME.txt).</p>
+             <button class="btn perigo" data-acao="apagar-demo">Apagar dados da demonstração</button>`
+          : `<p>Conectado como <b>${esc((S.db.usuario || {}).email || '')}</b>. Dados salvos no Supabase.</p>
+             <div class="acoes"><button class="btn" data-acao="recarregar">Sincronizar agora</button><button class="btn perigo" data-acao="sair">Sair</button></div>`}
+      </section>
+
+      <section class="cartao"><h2>Aparência</h2>
+        <label class="campo"><span>Tema</span><select data-aparencia="tema">${[['auto', 'Automático (do sistema)'], ['claro', 'Claro'], ['escuro', 'Escuro']].map(([v, r]) => `<option value="${v}"${ap.tema === v ? ' selected' : ''}>${r}</option>`).join('')}</select></label>
+        <label style="display:flex;gap:8px;align-items:center;margin-top:12px"><input type="checkbox" data-aparencia="texto"${ap.texto === 'grande' ? ' checked' : ''}> Texto maior</label>
+        <label style="display:flex;gap:8px;align-items:center;margin-top:8px"><input type="checkbox" data-aparencia="movimento"${ap.movimento === 'reduzido' ? ' checked' : ''}> Reduzir animações</label>
+        <p class="vazio">Valem só para este aparelho.</p>
+      </section>
+
+      <section class="cartao"><h2>Áreas</h2>
+        <div class="lista" id="lista-areas">${S.areas.map(a => `<div class="item" style="cursor:default;align-items:center">
+          <input type="color" value="${esc(a.cor)}" data-area-cor="${a.id}" aria-label="Cor de ${esc(a.nome)}" style="width:40px;height:34px;border:0;background:none;padding:0">
+          <input type="text" value="${esc(a.nome)}" data-area-nome="${a.id}" aria-label="Nome da área">
+          <button class="btn pequeno" data-acao="area-subir" data-id="${a.id}" aria-label="Subir ${esc(a.nome)}">↑</button>
+          <button class="btn pequeno perigo" data-acao="area-apagar" data-id="${a.id}" aria-label="Apagar ${esc(a.nome)}">✕</button></div>`).join('')}</div>
+        <button class="btn" style="margin-top:10px" data-acao="area-nova">${IC.mais} Nova área</button>
+      </section>
+
+      <section class="cartao"><h2>Lembretes</h2>
+        <p>Tarefas e compromissos podem ter um lembrete com data e hora.</p>
+        <p class="vazio">Com o app aberto (ou em segundo plano), o aviso aparece como notificação. Para alarme garantido com o app fechado, use “Adicionar à agenda” na tarefa ou exporte a agenda (.ics) abaixo: o alarme passa a ser do calendário do celular.</p>
+        ${notif === 'granted' ? '<p><span class="pilula ok">Notificações ativadas</span></p>'
+          : notif === 'denied' ? '<p><span class="pilula alerta">Notificações bloqueadas</span> Libere nas permissões do site no navegador.</p>'
+          : notif === 'indisponivel' ? '<p class="vazio">Este navegador não oferece notificações.</p>'
+          : '<button class="btn primario" data-acao="ativar-notif">Ativar notificações</button>'}
+      </section>
+
+      <section class="cartao"><h2>OneNote</h2>
+        ${!OneNote.configurado() ? `<p class="vazio">Integração desligada. Para ligar, registre o app na Microsoft e preencha o <b>microsoftClientId</b> no config.js (passo 4 do LEIA-ME.txt).</p>`
+          : OneNote.conectado() ? `<p><span class="pilula ok">Conectado</span></p>
+            <p>Fichamentos vão para: <b>${on.secaoId ? esc((on.cadernoNome || '') + ' › ' + (on.secaoNome || '')) : 'seção ainda não escolhida'}</b></p>
+            <div class="acoes"><button class="btn" data-acao="escolher-secao">Escolher caderno e seção</button><button class="btn perigo" data-acao="desconectar-onenote">Desconectar</button></div>`
+          : `<p>Conecte sua conta Microsoft para criar a página de fichamento de cada obra direto no seu caderno.</p><button class="btn primario" data-acao="conectar-onenote">Conectar ao OneNote</button>`}
+        ${OneNote.configurado() ? `<label class="campo" style="margin-top:12px"><span>Tópicos do modelo de fichamento (um por linha)</span>
+          <textarea data-pref="topicos" rows="4">${esc((on.topicos || TOPICOS_PADRAO).join('\n'))}</textarea></label>` : ''}
+      </section>
+
+      <section class="cartao"><h2>Integrações e cópias</h2>
+        <div class="lista">
+          <div class="item" data-acao="exportar-ics"><div class="corpo"><div class="titulo">Agenda completa (.ics)</div><div class="meta">Prazos, compromissos, lembretes e datas de edital, para importar no Google Agenda, Outlook ou no calendário do celular.</div></div></div>
+          <div class="item" data-acao="exportar-csv-tarefas"><div class="corpo"><div class="titulo">Planilha de tarefas (.csv)</div><div class="meta">Abre no Excel e no Google Planilhas.</div></div></div>
+          <div class="item" data-acao="exportar-csv-bib"><div class="corpo"><div class="titulo">Bibliografia (.csv) e referências (.txt)</div><div class="meta">Inclui a referência em ABNT de cada obra.</div></div></div>
+          <div class="item" data-acao="backup"><div class="corpo"><div class="titulo">Cópia de segurança (.json)</div><div class="meta">Tudo, menos os arquivos anexados.</div></div></div>
+          <div class="item" data-acao="restaurar"><div class="corpo"><div class="titulo">Restaurar cópia (.json)</div><div class="meta">Acrescenta o conteúdo da cópia ao que já existe.</div></div></div>
+        </div>
+      </section>
+    </div>`;
+  }
+
+  // ------------------------------------------------------------------
+  // EDITORES
+  // ------------------------------------------------------------------
+  function campoAgenda(dados) {
+    return `<details class="menu"><summary class="btn">Adicionar à agenda</summary><div class="pop">
+      <button type="button" data-agenda="google">Google Agenda</button><button type="button" data-agenda="outlook">Outlook</button><button type="button" data-agenda="ics">Arquivo .ics (celular)</button></div></details>`;
+  }
+  function ligarAgenda(f, montar) {
+    $$('[data-agenda]', f).forEach(b => b.onclick = () => {
+      const it = montar(); if (!it) { toast('Defina a data primeiro.', 'erro'); return; }
+      if (b.dataset.agenda === 'google') window.open(U.linkGoogle(it), '_blank', 'noopener');
+      if (b.dataset.agenda === 'outlook') window.open(U.linkOutlook(it), '_blank', 'noopener');
+      if (b.dataset.agenda === 'ics') baixar('pauta-item.ics', U.ics([it]), 'text/calendar');
+      b.closest('details').open = false;
+    });
+  }
+
+  function editarTarefa(t, padrao = {}) {
+    const novo = !t;
+    t = t || { status: 'A fazer', area_id: padrao.area_id || (S.pend.area !== 'todas' ? S.pend.area : primeiraArea()), prazo: padrao.prazo || '' };
+    const crons = [...new Set(S.tarefas.map(x => x.cronograma).filter(Boolean))];
+    dialogo({
+      titulo: novo ? 'Nova tarefa' : 'Tarefa',
+      corpo: `
+        <label class="campo"><span>Tarefa</span><textarea name="titulo" rows="2" required style="min-height:56px">${esc(t.titulo || '')}</textarea></label>
+        <div class="lado"><label class="campo"><span>Área</span><select name="area_id">${opcoesAreas(t.area_id)}</select></label>
+          <label class="campo"><span>Situação</span><select name="status">${opcoes(STATUS, t.status)}</select></label></div>
+        <div class="tres"><label class="campo"><span>Prazo</span><input type="date" name="prazo" value="${esc((t.prazo || '').slice(0, 10))}"></label>
+          <label class="campo"><span>Hora (opcional)</span><input type="time" name="hora" value="${esc(D.hora(t.hora))}"></label>
+          <label class="campo"><span>Lembrete</span><input type="datetime-local" name="lembrete" value="${esc((t.lembrete || '').slice(0, 16))}"></label></div>
+        <div class="lado"><label class="campo"><span>Cronograma ou etapa</span><input type="text" name="cronograma" list="dl-cron" value="${esc(t.cronograma || '')}" placeholder="ex.: Seleção 2028, TCC, Cliente X"></label>
+          <label class="campo"><span>Entregável</span><input type="text" name="entregavel" value="${esc(t.entregavel || '')}"></label></div>
+        <datalist id="dl-cron">${crons.map(c => `<option value="${esc(c)}">`).join('')}</datalist>
+        <label class="campo"><span>Link (processo, documento, pasta…)</span><input type="url" name="link" value="${esc(t.link || '')}" placeholder="https://"></label>
+        ${t.link ? `<a href="${esc(t.link)}" target="_blank" rel="noopener" style="font-size:.9rem;overflow-wrap:anywhere">Abrir link</a>` : ''}
+        <label class="campo"><span>Notas</span><textarea name="notas" rows="4">${esc(t.notas || '')}</textarea></label>`,
+      rodape: `<div class="esq">${novo ? '' : '<button class="btn perigo" type="button" data-x="apagar">Excluir</button>'}${campoAgenda()}</div>
+        <button class="btn" type="button" data-fechar>Cancelar</button><button class="btn primario" value="salvar">Salvar</button>`,
+      aoAbrir: f => {
+        const x = f.querySelector('[data-x=apagar]');
+        if (x) x.onclick = async () => { if (await confirmar('Excluir esta tarefa?', 'Excluir')) apagar('tarefas', t.id); };
+        ligarAgenda(f, () => {
+          const v = Object.fromEntries(new FormData(f)); if (!v.prazo) return null;
+          return { uid: t.id || 'nova', titulo: v.titulo, descricao: v.notas, diaInteiro: !v.hora,
+            inicio: v.hora ? D.dataHora(v.prazo + 'T' + v.hora) : D.data(v.prazo), lembrete: v.lembrete ? D.dataHora(v.lembrete) : null };
+        });
+      },
+      aoEnviar: async f => {
+        const v = vazioParaNulo(Object.fromEntries(new FormData(f)));
+        v.titulo = (v.titulo || '').trim();
+        if (v.status === 'Feito' && t.status !== 'Feito') v.concluida_em = new Date().toISOString();
+        if (v.status !== 'Feito') v.concluida_em = null;
+        await gravar('tarefas', v, novo ? null : t.id);
+        toast(novo ? 'Tarefa criada.' : 'Tarefa salva.');
+      }
+    });
+  }
+
+  function editarEvento(e, padrao = {}) {
+    const novo = !e;
+    const dia = padrao.dia || D.hoje();
+    e = e || { titulo: '', area_id: S.cal.area !== 'todas' ? S.cal.area : primeiraArea(), inicio: dia + 'T09:00', fim: dia + 'T10:00', dia_inteiro: false };
+    dialogo({
+      titulo: novo ? 'Novo compromisso' : 'Compromisso',
+      corpo: `
+        <label class="campo"><span>Título</span><input type="text" name="titulo" required value="${esc(e.titulo)}"></label>
+        <div class="lado"><label class="campo"><span>Área</span><select name="area_id">${opcoesAreas(e.area_id)}</select></label>
+          <label class="campo"><span>Local ou link da reunião</span><input type="text" name="local" value="${esc(e.local || '')}"></label></div>
+        <label style="display:flex;gap:8px;align-items:center"><input type="checkbox" name="dia_inteiro"${e.dia_inteiro ? ' checked' : ''}> Dia inteiro</label>
+        <div class="lado"><label class="campo"><span>Início</span><input type="date" name="ini_d" required value="${e.inicio.slice(0, 10)}"></label>
+          <label class="campo hora-campo"><span>Hora</span><input type="time" name="ini_h" value="${e.inicio.slice(11, 16)}"></label></div>
+        <div class="lado"><label class="campo"><span>Fim</span><input type="date" name="fim_d" value="${(e.fim || e.inicio).slice(0, 10)}"></label>
+          <label class="campo hora-campo"><span>Hora</span><input type="time" name="fim_h" value="${(e.fim || '').slice(11, 16)}"></label></div>
+        <label class="campo"><span>Lembrete</span><input type="datetime-local" name="lembrete" value="${esc((e.lembrete || '').slice(0, 16))}"></label>
+        <label class="campo"><span>Notas</span><textarea name="notas" rows="3">${esc(e.notas || '')}</textarea></label>`,
+      rodape: `<div class="esq">${novo ? '' : '<button class="btn perigo" type="button" data-x="apagar">Excluir</button>'}${campoAgenda()}</div>
+        <button class="btn" type="button" data-fechar>Cancelar</button><button class="btn primario" value="salvar">Salvar</button>`,
+      aoAbrir: f => {
+        const cb = f.elements.dia_inteiro;
+        const alterna = () => $$('.hora-campo', f).forEach(c => c.style.visibility = cb.checked ? 'hidden' : 'visible');
+        cb.onchange = alterna; alterna();
+        f.elements.ini_d.onchange = () => { if (!f.elements.fim_d.value || f.elements.fim_d.value < f.elements.ini_d.value) f.elements.fim_d.value = f.elements.ini_d.value; };
+        const x = f.querySelector('[data-x=apagar]');
+        if (x) x.onclick = async () => { if (await confirmar('Excluir este compromisso?', 'Excluir')) apagar('eventos', e.id); };
+        ligarAgenda(f, () => { const v = lerEvento(f); return { uid: e.id || 'novo', titulo: v.titulo, descricao: v.notas, local: v.local, diaInteiro: v.dia_inteiro,
+          inicio: D.dataHora(v.inicio), fim: v.fim ? D.dataHora(v.fim) : null, lembrete: v.lembrete ? D.dataHora(v.lembrete) : null }; });
+      },
+      aoEnviar: async f => {
+        const v = lerEvento(f);
+        if (v.fim && v.fim < v.inicio) throw new Error('O fim está antes do início.');
+        await gravar('eventos', v, novo ? null : e.id);
+        toast(novo ? 'Compromisso criado.' : 'Compromisso salvo.');
+      }
+    });
+  }
+  function lerEvento(f) {
+    const g = n => f.elements[n].value;
+    const di = f.elements.dia_inteiro.checked;
+    const ini = g('ini_d') + 'T' + (di ? '00:00' : (g('ini_h') || '09:00'));
+    let fim = g('fim_d') ? g('fim_d') + 'T' + (di ? '00:00' : (g('fim_h') || g('ini_h') || '10:00')) : null;
+    return vazioParaNulo({ titulo: g('titulo').trim(), area_id: g('area_id'), local: g('local'), dia_inteiro: di, inicio: ini, fim, lembrete: g('lembrete'), notas: g('notas') });
+  }
+
+  // campos da obra por tipo
+  const CAMPOS_BIB = [
+    ['autores', 'Autoria (SOBRENOME, Nome; separe com ;)', 'todos'],
+    ['titulo', 'Título', 'todos'], ['subtitulo', 'Subtítulo', 'todos'],
+    ['organizadores', 'Organização do livro (SOBRENOME, Nome; …)', 'capitulo'], ['livro', 'Título do livro', 'capitulo'],
+    ['periodico', 'Periódico', 'artigo'], ['periodico', 'Publicação (ex.: Diário Oficial da União)', 'lei'],
+    ['edicao', 'Edição (ex.: 3)', 'livro'], ['edicao', 'Natureza (ex.: Dissertação (Mestrado em Direito))', 'tese'],
+    ['instituicao', 'Instituição', 'tese'],
+    ['cidade', 'Local', 'livro capitulo artigo tese lei site'], ['editora', 'Editora', 'livro capitulo'],
+    ['volume', 'Volume', 'artigo'], ['numero', 'Número', 'artigo'], ['paginas', 'Páginas (ex.: 111-126)', 'capitulo artigo'],
+    ['ano', 'Ano (ou data)', 'todos'], ['url', 'Link (Disponível em)', 'todos'], ['doi', 'DOI', 'artigo tese']
+  ];
+
+  function editarObra(o) {
+    const novo = !o;
+    o = o || { tipo: 'livro', status: 'A ler', area_id: S.bib.area !== 'todas' ? S.bib.area : primeiraArea() };
+    const campos = CAMPOS_BIB.map(([n, r, tipos], i) => `<label class="campo" data-tipos="${tipos}" data-i="${i}"><span>${esc(r)}</span>
+      <input type="${n === 'url' ? 'url' : 'text'}" data-nome="${n}" value="${esc(o[n] || '')}"></label>`).join('');
+    dialogo({
+      titulo: novo ? 'Nova obra' : 'Obra',
+      corpo: `
+        <div class="lado"><label class="campo"><span>Tipo</span><select name="tipo">${Object.entries(TIPOS_BIB).map(([k, v]) => `<option value="${k}"${o.tipo === k ? ' selected' : ''}>${v}</option>`).join('')}</select></label>
+          <label class="campo"><span>Situação de leitura</span><select name="status">${opcoes(STATUS_BIB, o.status)}</select></label></div>
+        <div class="lado" id="campos-bib">${campos}</div>
+        <details${o.referencia_livre ? ' open' : ''}><summary style="cursor:pointer;color:var(--suave);font-size:.9rem">Referência pronta (opcional)</summary>
+          <label class="campo" style="margin-top:8px"><span>Usada como está quando não há título preenchido</span><textarea name="referencia_livre" rows="3">${esc(o.referencia_livre || '')}</textarea></label></details>
+        <div class="aviso-box"><b>Como fica (ABNT):</b><div class="ref" id="previa" style="margin-top:4px"></div></div>
+        <div class="lado"><label class="campo"><span>Área</span><select name="area_id">${opcoesAreas(o.area_id)}</select></label>
+          <label class="campo"><span>Etiquetas</span><input type="text" name="tags" value="${esc(o.tags || '')}" placeholder="ex.: cuidado, TRS, capítulo 2"></label></div>
+        <label class="campo"><span>Arquivo (PDF, Word, EPUB…)</span><input type="file" name="arquivo"></label>
+        ${o.arquivo_path ? `<div class="acoes"><span class="pilula">${esc(o.arquivo_nome || 'arquivo')}</span><button type="button" class="btn pequeno" data-x="abrir-arq">Abrir</button><button type="button" class="btn pequeno perigo" data-x="tirar-arq">Remover arquivo</button></div>` : ''}
+        <div class="lado"><label class="campo"><span>Página do OneNote (link)</span><input type="url" name="onenote_url" value="${esc(o.onenote_url || '')}" placeholder="OneNote › Copiar link para a página"></label>
+          <label class="campo"><span>Link na web (opcional)</span><input type="url" name="onenote_web_url" value="${esc(o.onenote_web_url || '')}"></label></div>
+        <label class="campo"><span>Notas</span><textarea name="notas" rows="3">${esc(o.notas || '')}</textarea></label>`,
+      rodape: `<div class="esq">${novo ? '' : '<button class="btn perigo" type="button" data-x="apagar">Excluir</button>'}
+        ${!novo && OneNote.configurado() && !o.onenote_url ? `<button class="btn" type="button" data-x="fichar">${IC.nota} Criar fichamento</button>` : ''}</div>
+        <button class="btn" type="button" data-fechar>Cancelar</button><button class="btn primario" value="salvar">Salvar</button>`,
+      aoAbrir: f => {
+        const tipo = f.elements.tipo;
+        const ler = () => { const v = { tipo: tipo.value, referencia_livre: f.elements.referencia_livre.value };
+          $$('#campos-bib .campo', f).forEach(c => { if (c.style.display !== 'none') { const i = c.querySelector('input'); v[i.dataset.nome] = i.value; } }); return v; };
+        const atualiza = () => {
+          $$('#campos-bib .campo', f).forEach(c => {
+            const t = c.dataset.tipos; const mostra = t === 'todos' || t.split(' ').includes(tipo.value);
+            c.style.display = mostra ? '' : 'none';
+          });
+          $('#previa', f).innerHTML = U.abnt(ler()) || '<span class="vazio">preencha os campos</span>';
+        };
+        tipo.onchange = atualiza; f.oninput = atualiza; atualiza();
+        const x = n => f.querySelector(`[data-x=${n}]`);
+        if (x('apagar')) x('apagar').onclick = async () => {
+          if (!await confirmar('Excluir esta obra (e o arquivo anexado)?', 'Excluir')) return;
+          if (o.arquivo_path) { try { await S.db.removerArquivo(o.arquivo_path); } catch {} }
+          apagar('bibliografia', o.id);
+        };
+        if (x('abrir-arq')) x('abrir-arq').onclick = () => abrirArquivo(o.arquivo_path);
+        if (x('tirar-arq')) x('tirar-arq').onclick = async () => {
+          if (!await confirmar('Remover o arquivo desta obra?', 'Remover')) return;
+          try { await S.db.removerArquivo(o.arquivo_path); } catch {}
+          await gravar('bibliografia', { arquivo_path: null, arquivo_nome: null }, o.id); toast('Arquivo removido.');
+        };
+        if (x('fichar')) x('fichar').onclick = () => { $('#dlg').close(); criarFichamento(o.id); };
+      },
+      aoEnviar: async f => {
+        const v = { tipo: f.elements.tipo.value, status: f.elements.status.value, area_id: f.elements.area_id.value,
+          tags: f.elements.tags.value, notas: f.elements.notas.value, referencia_livre: f.elements.referencia_livre.value,
+          onenote_url: f.elements.onenote_url.value, onenote_web_url: f.elements.onenote_web_url.value };
+        $$('#campos-bib .campo', f).filter(c => c.style.display !== 'none').forEach(c => { const i = c.querySelector('input'); v[i.dataset.nome] = i.value; });
+        vazioParaNulo(v);
+        if (!v.titulo && !v.referencia_livre) throw new Error('Preencha o título ou a referência pronta.');
+        const arq = f.elements.arquivo.files[0];
+        let linha = await gravar('bibliografia', v, novo ? null : o.id);
+        if (arq) {
+          toast('Enviando arquivo…');
+          try {
+            if (o.arquivo_path) { try { await S.db.removerArquivo(o.arquivo_path); } catch {} }
+            const caminho = await S.db.enviarArquivo(arq, 'bibliografia/' + linha.id);
+            await gravar('bibliografia', { arquivo_path: caminho, arquivo_nome: arq.name }, linha.id);
+          } catch (e) { toast('A obra foi salva, mas o arquivo não: ' + e.message, 'erro'); return; }
+        }
+        toast(novo ? 'Obra cadastrada.' : 'Obra salva.');
+      }
+    });
+  }
+
+  function colarReferencias() {
+    dialogo({
+      titulo: 'Colar referências',
+      corpo: `<p class="vazio" style="padding:0">Cole uma lista de referências (por exemplo, a do seu projeto ou do TCC), separadas por uma linha em branco. Cada uma vira uma obra; depois você completa os campos se quiser.</p>
+        <label class="campo"><span>Referências</span><textarea name="texto" rows="10" required placeholder="MARX, Karl. O capital…&#10;&#10;VOGEL, Lise. Marxismo e a opressão às mulheres…"></textarea></label>
+        <div class="lado"><label class="campo"><span>Área</span><select name="area_id">${opcoesAreas(S.bib.area !== 'todas' ? S.bib.area : primeiraArea())}</select></label>
+          <label class="campo"><span>Etiquetas</span><input type="text" name="tags" placeholder="ex.: TCC"></label></div>`,
+      rodape: `<button class="btn" type="button" data-fechar>Cancelar</button><button class="btn primario" value="ok">Importar</button>`,
+      aoEnviar: async f => {
+        const itens = U.lerReferencias(f.elements.texto.value);
+        if (!itens.length) throw new Error('Não encontrei referências no texto.');
+        const existentes = new Set(S.bibliografia.map(b => (b.referencia_livre || '').trim()));
+        const novos = itens.filter(i => !existentes.has(i.referencia_livre)).map(i => vazioParaNulo({ ...i, area_id: f.elements.area_id.value, tags: f.elements.tags.value, status: 'A ler' }));
+        sinc('salvando');
+        const linhas = await S.db.inserirVarios('bibliografia', novos);
+        S.bibliografia.push(...linhas); sinc('ok'); render();
+        toast(`${linhas.length} obra(s) importada(s)${itens.length - novos.length ? `, ${itens.length - novos.length} repetida(s) ignorada(s)` : ''}.`);
+      }
+    });
+  }
+
+  function editarEdital(ed) {
+    const novo = !ed;
+    ed = ed || { titulo: '', situacao: 'oficial', datas: [], area_id: (S.areas.find(a => /mestrado/i.test(a.nome)) || {}).id || primeiraArea() };
+    const linhaData = (d = {}) => `<div class="item" style="cursor:default;align-items:center;gap:8px" data-linha-data>
+      <input type="text" data-d="rotulo" value="${esc(d.rotulo || '')}" placeholder="O que acontece" aria-label="Descrição da data" style="flex:2">
+      <input type="date" data-d="data" value="${esc(d.data || '')}" aria-label="Data" style="flex:1;min-width:140px">
+      <label style="display:flex;gap:4px;align-items:center;font-size:.85rem"><input type="checkbox" data-d="estimada"${d.estimada ? ' checked' : ''}> estimada</label>
+      <button type="button" class="btn pequeno perigo" data-tira aria-label="Remover data">✕</button></div>`;
+    dialogo({
+      titulo: novo ? 'Novo edital' : 'Edital',
+      corpo: `
+        <label class="campo"><span>Título</span><input type="text" name="titulo" required value="${esc(ed.titulo)}" placeholder="ex.: Mestrado FD-USP: seleção 2028"></label>
+        <div class="lado"><label class="campo"><span>Situação</span><select name="situacao"><option value="espelho"${ed.situacao === 'espelho' ? ' selected' : ''}>Espelho do edital anterior</option><option value="oficial"${ed.situacao === 'oficial' ? ' selected' : ''}>Edital oficial</option></select></label>
+          <label class="campo"><span>Área</span><select name="area_id">${opcoesAreas(ed.area_id)}</select></label></div>
+        <div class="lado"><label class="campo"><span>Orientador</span><input type="text" name="orientador" value="${esc(ed.orientador || '')}"></label>
+          <label class="campo"><span>Subárea</span><input type="text" name="subarea" value="${esc(ed.subarea || '')}"></label></div>
+        <div class="lado"><label class="campo"><span>Vagas</span><input type="text" name="vagas" value="${esc(ed.vagas || '')}"></label>
+          <label class="campo"><span>Categoria</span><input type="text" name="categoria" value="${esc(ed.categoria || '')}"></label></div>
+        <label class="campo"><span>Critérios de seleção</span><textarea name="criterios" rows="3">${esc(ed.criterios || '')}</textarea></label>
+        <div class="campo"><span>Datas</span><div class="lista" id="datas-ed">${(ed.datas || []).map(linhaData).join('')}</div>
+          <button type="button" class="btn pequeno" id="mais-data" style="align-self:flex-start;margin-top:6px">${IC.mais} Data</button></div>
+        <label class="campo"><span>Links (um por linha)</span><textarea name="links" rows="2">${esc(ed.links || '')}</textarea></label>
+        <label class="campo"><span>PDF do edital</span><input type="file" name="arquivo" accept="application/pdf,.pdf"></label>
+        ${ed.arquivo_path ? `<span class="pilula">${esc(ed.arquivo_nome || 'arquivo')}</span>` : ''}
+        <label class="campo"><span>Notas</span><textarea name="notas" rows="3">${esc(ed.notas || '')}</textarea></label>`,
+      rodape: `<div class="esq">${novo ? '' : '<button class="btn perigo" type="button" data-x="apagar">Excluir</button>'}</div>
+        <button class="btn" type="button" data-fechar>Cancelar</button><button class="btn primario" value="salvar">Salvar</button>`,
+      aoAbrir: f => {
+        const box = $('#datas-ed', f);
+        $('#mais-data', f).onclick = () => { box.insertAdjacentHTML('beforeend', linhaData()); box.lastElementChild.querySelector('input').focus(); };
+        box.onclick = ev => { const b = ev.target.closest('[data-tira]'); if (b) b.closest('[data-linha-data]').remove(); };
+        const x = f.querySelector('[data-x=apagar]');
+        if (x) x.onclick = async () => { if (await confirmar('Excluir este edital?', 'Excluir')) apagar('editais', ed.id); };
+      },
+      aoEnviar: async f => {
+        const g = n => f.elements[n].value;
+        const datas = $$('[data-linha-data]', f).map(l => ({ rotulo: l.querySelector('[data-d=rotulo]').value.trim(), data: l.querySelector('[data-d=data]').value, estimada: l.querySelector('[data-d=estimada]').checked }))
+          .filter(d => d.rotulo || d.data);
+        const v = vazioParaNulo({ titulo: g('titulo').trim(), situacao: g('situacao'), area_id: g('area_id'), orientador: g('orientador'), subarea: g('subarea'),
+          vagas: g('vagas'), categoria: g('categoria'), criterios: g('criterios'), links: g('links'), notas: g('notas') });
+        v.datas = datas;
+        const linha = await gravar('editais', v, novo ? null : ed.id);
+        const arq = f.elements.arquivo.files[0];
+        if (arq) {
+          try {
+            if (ed.arquivo_path) { try { await S.db.removerArquivo(ed.arquivo_path); } catch {} }
+            const caminho = await S.db.enviarArquivo(arq, 'editais/' + linha.id);
+            await gravar('editais', { arquivo_path: caminho, arquivo_nome: arq.name }, linha.id);
+          } catch (e) { toast('O edital foi salvo, mas o PDF não: ' + e.message, 'erro'); return; }
+        }
+        toast('Edital salvo.');
+      }
+    });
+  }
+
+  async function abrirArquivo(caminho) {
+    // abre a aba antes do await, para o navegador não bloquear
+    const aba = window.open('', '_blank');
+    try {
+      const url = await S.db.urlArquivo(caminho);
+      if (aba) aba.location = url; else location.href = url;
+    } catch (e) { if (aba) aba.close(); toast(e.message, 'erro'); }
+  }
+
+  // ------------------------------------------------------------------
+  // OneNote
+  // ------------------------------------------------------------------
+  function tituloFichamento(o) {
+    const autor = (o.autores || '').split(';')[0].split(',')[0].trim().toUpperCase();
+    let tit = o.titulo || '';
+    if (!tit && o.referencia_livre) {
+      const resto = o.referencia_livre.replace(/^.+?\.\s+(?=[A-ZÀ-Ý][a-zà-ÿ])/, '');
+      tit = resto.split(/(?<=[?!])\s|\.\s/)[0].slice(0, 90);
+    }
+    return `Fichamento · ${autor ? autor + ' ' : ''}${o.ano ? '(' + o.ano + ') ' : ''}${tit}`.trim();
+  }
+
+  async function escolherSecao() {
+    let cadernos;
+    try { cadernos = await OneNote.cadernos(); } catch (e) { toast(e.message, 'erro'); return false; }
+    if (!cadernos.length) { toast('Nenhum caderno encontrado nessa conta do OneNote.', 'erro'); return false; }
+    const on = S.prefs.onenote || {};
+    return new Promise(res => {
+      let ok = false;
+      dialogo({
+        titulo: 'Onde criar os fichamentos?',
+        corpo: `<label class="campo"><span>Caderno</span><select name="caderno">${cadernos.map(c => `<option value="${c.id}"${c.id === on.cadernoId ? ' selected' : ''}>${esc(c.displayName)}</option>`).join('')}</select></label>
+          <label class="campo"><span>Seção</span><select name="secao" required><option value="">Carregando…</option></select></label>`,
+        rodape: `<button class="btn" type="button" data-fechar>Cancelar</button><button class="btn primario" value="ok">Usar esta seção</button>`,
+        aoAbrir: f => {
+          const carregarSecoes = async () => {
+            const s = f.elements.secao; s.innerHTML = '<option value="">Carregando…</option>';
+            try {
+              const lista = await OneNote.secoes(f.elements.caderno.value);
+              s.innerHTML = lista.length ? lista.map(x => `<option value="${x.id}"${x.id === on.secaoId ? ' selected' : ''}>${esc(x.displayName)}</option>`).join('') : '<option value="">Este caderno não tem seções</option>';
+            } catch (e) { s.innerHTML = '<option value="">Erro ao carregar</option>'; toast(e.message, 'erro'); }
+          };
+          f.elements.caderno.onchange = carregarSecoes; carregarSecoes();
+        },
+        aoEnviar: async f => {
+          const c = f.elements.caderno, s = f.elements.secao;
+          if (!s.value) throw new Error('Escolha uma seção.');
+          await gravarPrefs({ onenote: { ...on, cadernoId: c.value, cadernoNome: c.selectedOptions[0].text, secaoId: s.value, secaoNome: s.selectedOptions[0].text } });
+          ok = true; render(); toast('Seção do OneNote definida.');
+        }
+      });
+      $('#dlg').addEventListener('close', () => res(ok), { once: true });
+    });
+  }
+
+  async function criarFichamento(id) {
+    const o = S.bibliografia.find(b => b.id === id);
+    if (!o) return;
+    if (!OneNote.configurado()) { toast('Preencha o microsoftClientId no config.js para ligar o OneNote.', 'erro'); return; }
+    if (!OneNote.conectado()) {
+      toast('Abrindo o login da Microsoft…');
+      try { await OneNote.conectar({ tipo: 'fichamento', id }); } catch (e) { toast(e.message, 'erro'); }
+      return;
+    }
+    if (!(S.prefs.onenote && S.prefs.onenote.secaoId)) { const ok = await escolherSecao(); if (!ok) return; }
+    const on = S.prefs.onenote;
+    const topicos = on.topicos && on.topicos.length ? on.topicos : TOPICOS_PADRAO;
+    const a = areaDe(o.area_id);
+    const corpo = `<p><b>Referência (ABNT):</b> ${U.abnt(o)}</p>
+      <p><b>Área:</b> ${esc(a.nome)}${o.tags ? ' · <b>Etiquetas:</b> ' + esc(o.tags) : ''}</p>
+      ${o.notas ? `<p><b>Notas:</b> ${esc(o.notas)}</p>` : ''}
+      <p style="color:#888888"><i>Criado pelo Pauta em ${D.fmt(new Date(), { dateStyle: 'short' })}.</i></p>
+      ${topicos.map(t => `<h2>${esc(t)}</h2><p>&nbsp;</p>`).join('')}`;
+    sinc('salvando');
+    try {
+      const links = await OneNote.criarPagina(on.secaoId, tituloFichamento(o), corpo);
+      await gravar('bibliografia', { onenote_url: links.app || links.web, onenote_web_url: links.web, status: o.status === 'A ler' ? 'Lendo' : o.status }, o.id);
+      toast('Página de fichamento criada no OneNote.', { acao: 'Abrir', href: links.app || links.web, duracao: 9000 });
+    } catch (e) { sinc('erro'); toast('OneNote: ' + e.message, 'erro'); }
+  }
+
+  // ------------------------------------------------------------------
+  // exportações
+  // ------------------------------------------------------------------
+  function itensAgenda(filtroEdital) {
+    const out = [], corte = D.iso(D.soma(new Date(), -60));
+    if (!filtroEdital) {
+      for (const t of S.tarefas) if (t.prazo && t.status !== 'Feito' && t.prazo >= corte)
+        out.push({ uid: t.id, titulo: `[${areaDe(t.area_id).nome}] ${t.titulo}`, descricao: [t.entregavel && 'Entregável: ' + t.entregavel, t.notas].filter(Boolean).join('\n'),
+          diaInteiro: !t.hora, inicio: t.hora ? D.dataHora(t.prazo + 'T' + t.hora) : D.data(t.prazo), lembrete: t.lembrete ? D.dataHora(t.lembrete) : null });
+      for (const e of S.eventos) if ((e.fim || e.inicio).slice(0, 10) >= corte)
+        out.push({ uid: e.id, titulo: e.titulo, descricao: e.notas, local: e.local, diaInteiro: e.dia_inteiro, inicio: D.dataHora(e.inicio), fim: e.fim ? D.dataHora(e.fim) : null, lembrete: e.lembrete ? D.dataHora(e.lembrete) : null });
+    }
+    for (const ed of S.editais) if (!filtroEdital || ed.id === filtroEdital) (ed.datas || []).forEach((d, i) => {
+      if (d.data) out.push({ uid: `${ed.id}-${i}`, titulo: `Edital: ${d.rotulo}${d.estimada ? ' (estimada)' : ''}`, descricao: ed.titulo, diaInteiro: true, inicio: D.data(d.data), lembrete: null });
+    });
+    return out;
+  }
+  const csv = linhas => '﻿' + linhas.map(l => l.map(c => { const s = String(c ?? ''); return /[;"\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; }).join(';')).join('\r\n');
+  const br = s => s ? s.slice(0, 10).split('-').reverse().join('/') : '';
+
+  async function restaurar(arquivo) {
+    let j; try { j = JSON.parse(await arquivo.text()); } catch { toast('Arquivo inválido.', 'erro'); return; }
+    if (!j || !Array.isArray(j.areas)) { toast('Esse arquivo não é uma cópia do Pauta.', 'erro'); return; }
+    if (!await confirmar(`Acrescentar ${j.tarefas?.length || 0} tarefas, ${j.eventos?.length || 0} compromissos, ${j.bibliografia?.length || 0} obras e ${j.editais?.length || 0} editais ao que já existe?`, 'Restaurar')) return;
+    sinc('salvando');
+    try {
+      const mapa = {};
+      for (const a of j.areas) {
+        const ex = S.areas.find(x => x.nome === a.nome);
+        mapa[a.id] = ex ? ex.id : (await gravar('areas', { nome: a.nome, cor: a.cor, ordem: S.areas.length })).id;
+      }
+      const limpa = (o) => { const c = { ...o }; delete c.id; delete c.user_id; delete c.criado_em; delete c.atualizado_em; c.area_id = o.area_id ? (mapa[o.area_id] || null) : null; return c; };
+      for (const t of ['tarefas', 'eventos', 'bibliografia', 'editais']) if (Array.isArray(j[t]) && j[t].length) {
+        const linhas = await S.db.inserirVarios(t, j[t].map(limpa).map(o => { delete o.arquivo_path; delete o.arquivo_nome; return o; }));
+        S[t].push(...linhas);
+      }
+      sinc('ok'); render(); toast('Cópia restaurada.');
+    } catch (e) { sinc('erro'); toast(e.message, 'erro'); }
+  }
+
+  // ------------------------------------------------------------------
+  // aparência (por aparelho)
+  // ------------------------------------------------------------------
+  function aparencia() { try { return JSON.parse(localStorage.getItem('pauta.aparencia')) || {}; } catch { return {}; } }
+  function aplicarAparencia(p = aparencia()) {
+    const h = document.documentElement;
+    h.dataset.tema = p.tema || 'auto';
+    h.dataset.texto = p.texto || '';
+    h.dataset.movimento = p.movimento || (window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'reduzido' : '');
+    const escuro = p.tema === 'escuro' || (p.tema !== 'claro' && window.matchMedia('(prefers-color-scheme: dark)').matches);
+    $('meta[name=theme-color]').content = escuro ? '#12171d' : '#1b2a3a';
+  }
+
+  // ------------------------------------------------------------------
+  // lembretes
+  // ------------------------------------------------------------------
+  async function avisar(titulo, corpo) {
+    if ('Notification' in window && Notification.permission === 'granted') {
+      try {
+        const reg = navigator.serviceWorker && await navigator.serviceWorker.getRegistration();
+        if (reg) { await reg.showNotification(titulo, { body: corpo, icon: 'icon-192.png', badge: 'icon-192.png', tag: titulo }); return; }
+        new Notification(titulo, { body: corpo, icon: 'icon-192.png' }); return;
+      } catch {}
+    }
+    toast(`${titulo}: ${corpo}`, { duracao: 15000 });
+  }
+  function verificarLembretes() {
+    let avisados; try { avisados = new Set(JSON.parse(localStorage.getItem('pauta.avisados')) || []); } catch { avisados = new Set(); }
+    const agora = new Date(); let mudou = false;
+    const lista = [...S.tarefas.filter(t => t.lembrete && t.status !== 'Feito').map(t => ['Tarefa', t]), ...S.eventos.filter(e => e.lembrete).map(e => ['Compromisso', e])];
+    for (const [tipo, x] of lista) {
+      const quando = D.dataHora(x.lembrete), chave = x.id + '|' + x.lembrete;
+      if (quando <= agora && agora - quando < 864e5 && !avisados.has(chave)) {
+        avisados.add(chave); mudou = true;
+        avisar(x.titulo, `${tipo}${x.prazo ? ' · prazo ' + br(x.prazo) : ''}${x.inicio ? ' · ' + br(x.inicio) + ' ' + (x.dia_inteiro ? '' : x.inicio.slice(11, 16)) : ''}`);
+      }
+    }
+    if (mudou) localStorage.setItem('pauta.avisados', JSON.stringify([...avisados].slice(-500)));
+  }
+
+  // ------------------------------------------------------------------
+  // primeiro acesso
+  // ------------------------------------------------------------------
+  function boasVindas() {
+    const SM = window.SEMENTE || { areas: [], tarefas: [], referencias: [] };
+    dialogo({
+      titulo: 'Bem-vindo à Pauta',
+      corpo: `<p>Vou criar as suas áreas: ${SM.areas.map(a => `<b>${esc(a.nome)}</b>`).join(', ')}. Dá para renomear, mudar as cores e criar outras em Ajustes.</p>
+        <p>Quer começar com o que já está pronto?</p>
+        <label style="display:flex;gap:8px"><input type="checkbox" name="cron" checked> Cronograma para a seleção de mestrado 2028 e do TCC (${SM.tarefas.length} tarefas, de dezembro de 2026 a novembro de 2027)</label>
+        <label style="display:flex;gap:8px"><input type="checkbox" name="edital" checked> Edital do mestrado, espelhando o de 2027 (com datas estimadas para 2028)</label>
+        <label style="display:flex;gap:8px"><input type="checkbox" name="refs" checked> Bibliografia do projeto de mestrado (${SM.referencias.length} referências)</label>`,
+      rodape: `<button class="btn primario" value="ok">Começar</button>`,
+      aoEnviar: async f => {
+        sinc('salvando');
+        try {
+          const areas = await S.db.inserirVarios('areas', SM.areas.map((a, i) => ({ nome: a.nome, cor: a.cor, ordem: i })));
+          const id = {}; SM.areas.forEach(a => { id[a.chave] = (areas.find(x => x.nome === a.nome) || {}).id || null; });
+          if (f.elements.cron.checked) await S.db.inserirVarios('tarefas', SM.tarefas.map(t => ({ titulo: t.titulo, prazo: t.prazo, entregavel: t.entregavel, cronograma: t.cronograma, notas: t.notas, status: 'A fazer', area_id: id[t.area] })));
+          if (f.elements.edital.checked) await S.db.inserir('editais', { ...SM.edital, area_id: id.mestrado });
+          if (f.elements.refs.checked) await S.db.inserirVarios('bibliografia', U.lerReferencias(SM.referencias.join('\n\n')).map(r => vazioParaNulo({ ...r, area_id: id.mestrado, status: 'A ler', tags: 'projeto 2027' })));
+          await carregar(); render(); toast('Tudo pronto.');
+        } catch (e) { sinc('erro'); throw e; }
+      }
+    });
+  }
+
+  // ------------------------------------------------------------------
+  // render e eventos
+  // ------------------------------------------------------------------
+  function renderNav() {
+    const nav = $('#nav');
+    nav.innerHTML = `<div class="marca"><img src="icon-192.png" alt=""> <span>Pauta</span></div>` +
+      VISTAS.map(([v, r]) => `<button class="nav-btn" data-vista="${v}"${S.vista === v ? ' aria-current="page"' : ''}>${IC[v]}<span>${r}</span></button>`).join('') +
+      `<div class="nav-rodape"><span class="sinc" data-estado="ok"></span></div>`;
+    sinc(S.db.modo === 'demo' ? 'demo' : 'ok');
+  }
+  function render() {
+    montarMapa();
+    const v = { hoje: vHoje, calendario: vCalendario, pendencias: vPendencias, bibliografia: vBibliografia, edital: vEdital, ajustes: vAjustes }[S.vista] || vHoje;
+    const main = $('#main');
+    const foco = document.activeElement && document.activeElement.dataset && document.activeElement.dataset.filtro;
+    const pos = foco ? document.activeElement.selectionStart : null;
+    main.innerHTML = v();
+    $$('.nav-btn').forEach(b => b.dataset.vista === S.vista ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'));
+    if (foco) { const el = main.querySelector(`[data-filtro="${foco}"]`); if (el) { el.focus(); if (pos != null && el.setSelectionRange) try { el.setSelectionRange(pos, pos); } catch {} } }
+  }
+  function irPara(vista) {
+    if (location.hash !== '#' + vista) location.hash = vista; else { S.vista = vista; render(); }
+  }
+
+  function ligarEventos() {
+    window.addEventListener('hashchange', () => { S.vista = (location.hash.slice(1) || 'hoje'); render(); $('#main').focus({ preventScroll: true }); window.scrollTo(0, 0); });
+    $('#nav').addEventListener('click', ev => { const b = ev.target.closest('[data-vista]'); if (b) irPara(b.dataset.vista); });
+
+    const main = $('#main');
+    main.addEventListener('click', async ev => {
+      const ac = ev.target.closest('[data-acao]');
+      const ab = ev.target.closest('[data-abrir]');
+      const ir = ev.target.closest('[data-ir]');
+      if (ev.target.closest('a[href]')) return;
+      // um botão dentro de um item tem prioridade; um item dentro de um dia do calendário também
+      if (ac && (!ab || ab.contains(ac))) { ev.preventDefault(); return acao(ac.dataset.acao, ac.dataset, ac); }
+      if (ab) { const [tipo, id] = ab.dataset.abrir.split(':'); return abrir(tipo, id); }
+      if (ir) irPara(ir.dataset.ir);
+    });
+    main.addEventListener('keydown', ev => {
+      if ((ev.key === 'Enter' || ev.key === ' ') && ev.target.matches('[data-abrir], [role=button][data-acao]')) { ev.preventDefault(); ev.target.click(); }
+    });
+    main.addEventListener('submit', async ev => {
+      const f = ev.target;
+      if (f.dataset.form === 'rapido') {
+        ev.preventDefault();
+        const v = vazioParaNulo(Object.fromEntries(new FormData(f)));
+        if (!v.titulo || !v.titulo.trim()) return;
+        try { await gravar('tarefas', { titulo: v.titulo.trim(), area_id: v.area_id, prazo: v.prazo, status: 'A fazer' }); toast('Tarefa adicionada.'); $('[data-form=rapido] input[name=titulo]').focus(); }
+        catch (e) { toast(e.message, 'erro'); }
+      }
+    });
+    let espera;
+    main.addEventListener('input', ev => {
+      const f = ev.target.dataset.filtro;
+      if (f === 'pend-busca' || f === 'bib-busca') { clearTimeout(espera); espera = setTimeout(() => { (f === 'pend-busca' ? S.pend : S.bib).busca = ev.target.value; render(); }, 220); }
+    });
+    main.addEventListener('change', async ev => {
+      const el = ev.target, f = el.dataset.filtro;
+      if (f) {
+        const [grupo, campo] = f.split('-');
+        if (grupo === 'cal') S.cal.area = el.value;
+        if (grupo === 'pend' && campo !== 'busca') S.pend[campo] = el.value;
+        if (grupo === 'bib' && campo !== 'busca') S.bib[campo] = el.value;
+        return render();
+      }
+      if (el.dataset.aparencia) {
+        const p = aparencia(); const k = el.dataset.aparencia;
+        if (k === 'tema') p.tema = el.value;
+        if (k === 'texto') p.texto = el.checked ? 'grande' : '';
+        if (k === 'movimento') p.movimento = el.checked ? 'reduzido' : '';
+        localStorage.setItem('pauta.aparencia', JSON.stringify(p)); aplicarAparencia(p); return;
+      }
+      if (el.dataset.areaNome || el.dataset.areaCor) {
+        const id = el.dataset.areaNome || el.dataset.areaCor;
+        const patch = el.dataset.areaNome ? { nome: el.value.trim() || 'Área' } : { cor: el.value };
+        try { await gravar('areas', patch, id); } catch (e) { toast(e.message, 'erro'); }
+        return;
+      }
+      if (el.dataset.pref === 'topicos') {
+        const topicos = el.value.split('\n').map(s => s.trim()).filter(Boolean);
+        await gravarPrefs({ onenote: { ...(S.prefs.onenote || {}), topicos } }); toast('Modelo de fichamento salvo.');
+      }
+    });
+
+    $('#form-login').addEventListener('submit', async ev => {
+      ev.preventDefault();
+      const f = ev.target, b = f.querySelector('button'); b.disabled = true;
+      try { await S.db.entrar(f.email.value.trim(), f.senha.value); f.senha.value = ''; await abrirApp(); }
+      catch (e) { $('#login-msg').textContent = e.message; $('#login-msg').style.color = 'var(--alerta)'; }
+      finally { b.disabled = false; }
+    });
+    $('#arquivo-oculto').addEventListener('change', ev => { const a = ev.target.files[0]; ev.target.value = ''; if (a) restaurar(a); });
+
+    document.addEventListener('visibilitychange', async () => {
+      if (document.visibilityState === 'visible' && S.db && S.db.modo === 'nuvem' && S.db.logado() && Date.now() - S.carregadoEm > 30000 && !$('#dlg').open) {
+        if (await carregar(true)) render();
+      }
+    });
+    window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => aplicarAparencia());
+  }
+
+  function abrir(tipo, id) {
+    if (tipo === 'tarefa') return editarTarefa(S.tarefas.find(t => t.id === id));
+    if (tipo === 'evento') return editarEvento(S.eventos.find(e => e.id === id));
+    if (tipo === 'obra') return editarObra(S.bibliografia.find(o => o.id === id));
+    if (tipo === 'edital') return irPara('edital');
+  }
+
+  async function acao(nome, d, el) {
+    switch (nome) {
+      case 'alternar': {
+        const t = S.tarefas.find(x => x.id === d.id); if (!t) return;
+        const feito = t.status !== 'Feito';
+        try { await gravar('tarefas', { status: feito ? 'Feito' : 'A fazer', concluida_em: feito ? new Date().toISOString() : null }, t.id);
+          if (feito) toast('Concluída.', { acao: 'Desfazer', fn: () => gravar('tarefas', { status: t.status, concluida_em: null }, t.id) }); }
+        catch (e) { toast(e.message, 'erro'); }
+        return;
+      }
+      case 'nova-tarefa': return editarTarefa(null, { prazo: d.dia || '', area_id: S.vista === 'calendario' && S.cal.area !== 'todas' ? S.cal.area : undefined });
+      case 'novo-evento': return editarEvento(null, { dia: d.dia });
+      case 'ver-area': S.pend.area = d.id; S.pend.status = 'abertas'; return irPara('pendencias');
+      case 'cal-modo': S.cal.modo = d.modo; return render();
+      case 'cal-ant': return moverCal(-1);
+      case 'cal-prox': return moverCal(1);
+      case 'cal-hoje': S.cal.ref = new Date(); return render();
+      case 'cal-dia': S.cal.ref = D.data(d.dia); S.cal.modo = 'dia'; return render();
+      case 'cal-mes': S.cal.ref = D.data(d.dia); S.cal.modo = 'mes'; return render();
+      case 'nova-obra': return editarObra(null);
+      case 'colar-refs': return colarReferencias();
+      case 'abrir-arquivo': { const x = S[d.tabela].find(o => o.id === d.id); if (x && x.arquivo_path) abrirArquivo(x.arquivo_path); return; }
+      case 'criar-fichamento': return criarFichamento(d.id);
+      case 'novo-edital': return editarEdital(null);
+      case 'editar-edital': return editarEdital(S.editais.find(x => x.id === d.id));
+      case 'ics-edital': { const ed = S.editais.find(x => x.id === d.id); baixar('edital.ics', U.ics(itensAgenda(d.id), ed.titulo), 'text/calendar'); return; }
+      case 'sair': if (await confirmar('Sair desta conta neste aparelho?', 'Sair')) { await S.db.sair(); location.reload(); } return;
+      case 'recarregar': if (await carregar()) { render(); toast('Sincronizado.'); } return;
+      case 'apagar-demo': if (await confirmar('Apagar todos os dados da demonstração deste aparelho?', 'Apagar')) { S.db.apagarTudo(); location.reload(); } return;
+      case 'ativar-notif': { const r = await Notification.requestPermission(); render(); if (r === 'granted') avisar('Pauta', 'Notificações ativadas.'); return; }
+      case 'conectar-onenote': try { await OneNote.conectar({ tipo: 'ajustes' }); } catch (e) { toast(e.message, 'erro'); } return;
+      case 'desconectar-onenote': OneNote.desconectar(); render(); return;
+      case 'escolher-secao': return escolherSecao();
+      case 'area-nova': try { await gravar('areas', { nome: 'Nova área', cor: '#5b7f95', ordem: S.areas.length }); } catch (e) { toast(e.message, 'erro'); } return;
+      case 'area-subir': {
+        const i = S.areas.findIndex(a => a.id === d.id); if (i <= 0) return;
+        const lista = [...S.areas]; [lista[i - 1], lista[i]] = [lista[i], lista[i - 1]];
+        try { for (let k = 0; k < lista.length; k++) if (lista[k].ordem !== k) await S.db.atualizar('areas', lista[k].id, { ordem: k }); await carregar(true); render(); }
+        catch (e) { toast(e.message, 'erro'); }
+        return;
+      }
+      case 'area-apagar': {
+        const a = S.areas.find(x => x.id === d.id);
+        const n = S.tarefas.filter(t => t.area_id === d.id).length + S.bibliografia.filter(b => b.area_id === d.id).length;
+        if (!await confirmar(`Apagar a área “${a.nome}”?${n ? ` ${n} item(ns) ficarão sem área (não serão apagados).` : ''}`, 'Apagar')) return;
+        try {
+          if (S.db.modo === 'demo') for (const t of ['tarefas', 'eventos', 'bibliografia', 'editais']) for (const x of S[t].filter(x => x.area_id === d.id)) await S.db.atualizar(t, x.id, { area_id: null });
+          await S.db.remover('areas', d.id); await carregar(true); render();
+        } catch (e) { toast(e.message, 'erro'); }
+        return;
+      }
+      case 'exportar-ics': return baixar('pauta-agenda.ics', U.ics(itensAgenda(), 'Pauta'), 'text/calendar');
+      case 'exportar-csv-tarefas': return baixar('pauta-tarefas.csv', csv([['Prazo', 'Hora', 'Área', 'Situação', 'Tarefa', 'Cronograma', 'Entregável', 'Lembrete', 'Link', 'Notas'],
+        ...[...S.tarefas].sort(porPrazo).map(t => [br(t.prazo), D.hora(t.hora), areaDe(t.area_id).nome, t.status, t.titulo, t.cronograma, t.entregavel, t.lembrete ? br(t.lembrete) + ' ' + t.lembrete.slice(11, 16) : '', t.link, t.notas])]), 'text/csv');
+      case 'exportar-csv-bib': {
+        const ord = [...S.bibliografia].sort((x, y) => U.abntTexto(x).localeCompare(U.abntTexto(y), 'pt-BR'));
+        baixar('pauta-bibliografia.csv', csv([['Referência (ABNT)', 'Tipo', 'Área', 'Situação', 'Etiquetas', 'Arquivo', 'OneNote', 'Notas'],
+          ...ord.map(o => [U.abntTexto(o), TIPOS_BIB[o.tipo] || o.tipo, areaDe(o.area_id).nome, o.status, o.tags, o.arquivo_nome, o.onenote_web_url || o.onenote_url, o.notas])]), 'text/csv');
+        setTimeout(() => baixar('pauta-referencias.txt', ord.map(U.abntTexto).join('\n\n'), 'text/plain'), 400);
+        return;
+      }
+      case 'backup': return baixar(`pauta-copia-${D.hoje()}.json`, JSON.stringify({ app: 'Pauta', versao: VERSAO, exportado_em: new Date().toISOString(),
+        areas: S.areas, tarefas: S.tarefas, eventos: S.eventos, bibliografia: S.bibliografia, editais: S.editais, prefs: S.prefs }, null, 1), 'application/json');
+      case 'restaurar': return $('#arquivo-oculto').click();
+    }
+  }
+
+  async function retomar(acaoPendente) {
+    if (!acaoPendente) return;
+    if (acaoPendente.tipo === 'fichamento') { irPara('bibliografia'); return criarFichamento(acaoPendente.id); }
+    if (acaoPendente.tipo === 'ajustes') { irPara('ajustes'); return escolherSecao(); }
+  }
+
+  async function abrirApp(retorno) {
+    $('#login').classList.add('oculto'); $('#app').classList.remove('oculto');
+    renderNav();
+    S.vista = location.hash.slice(1) || 'hoje';
+    if (!await carregar()) { render(); return; }
+    render();
+    if (!S.areas.length) boasVindas();
+    setInterval(verificarLembretes, 60000); setTimeout(verificarLembretes, 3000);
+    if (retorno && retorno.ok) { toast('OneNote conectado.'); retomar(retorno.acao); }
+  }
+
+  function registrarSW() {
+    if (!('serviceWorker' in navigator) || !/^(https:|http:\/\/localhost|http:\/\/127\.)/.test(location.href)) return;
+    const tinha = !!navigator.serviceWorker.controller;
+    navigator.serviceWorker.register('sw.js').then(r => { r.update && r.update(); }).catch(() => {});
+    let recarregou = false;
+    navigator.serviceWorker.addEventListener('controllerchange', () => { if (tinha && !recarregou) { recarregou = true; location.reload(); } });
+  }
+
+  async function iniciar() {
+    aplicarAparencia();
+    S.db = Dados.criarArmazem();
+    S.db.aoSair = () => { $('#app').classList.add('oculto'); $('#login').classList.remove('oculto'); $('#login-msg').textContent = 'Sua sessão expirou. Entre de novo.'; };
+    ligarEventos();
+    registrarSW();
+    let retorno = null;
+    if (OneNote.configurado()) { try { retorno = await OneNote.concluirRetorno(); } catch (e) { setTimeout(() => toast(e.message, 'erro'), 600); } }
+    if (!S.db.logado()) { $('#login').classList.remove('oculto'); if (retorno) sessionStorage.setItem('pauta.retorno', JSON.stringify(retorno)); return; }
+    if (!retorno) { try { retorno = JSON.parse(sessionStorage.getItem('pauta.retorno')); sessionStorage.removeItem('pauta.retorno'); } catch {} }
+    await abrirApp(retorno);
+  }
+
+  window.addEventListener('DOMContentLoaded', iniciar);
+  window.Pauta = { S, render }; // para testes no console
+})();
