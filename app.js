@@ -6,7 +6,7 @@
   const { D, esc } = U;
   const $ = (s, r = document) => r.querySelector(s);
   const $$ = (s, r = document) => [...r.querySelectorAll(s)];
-  const VERSAO = '2.4';
+  const VERSAO = '2.5';
 
   const STATUS = ['A fazer', 'Em andamento', 'Feito', 'Adiado'];
   const STATUS_BIB = ['A ler', 'Lendo', 'Lido', 'Fichado'];
@@ -41,13 +41,14 @@
     envio: svg('<path d="M22 2 11 13"/><path d="M22 2 15 22l-4-9-9-4Z"/>'),
     palavra: svg('<path d="M4 7V5h16v2M9 19h6M12 5v14"/>'),
     hobbies: svg('<path d="M12 3a9 9 0 1 0 0 18c1.1 0 2-.9 2-2 0-.5-.2-1-.5-1.3-.3-.4-.5-.8-.5-1.3 0-1.1.9-2 2-2h2.4A4.6 4.6 0 0 0 21 9.8C21 6 17 3 12 3z"/><circle cx="7.5" cy="11" r="1"/><circle cx="10" cy="7.5" r="1"/><circle cx="15" cy="7.5" r="1"/>'),
-    copiar: svg('<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/>')
+    copiar: svg('<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/>'),
+    casa: svg('<path d="M3 11l9-7 9 7"/><path d="M5 9.5V20h14V9.5"/><path d="M10 20v-5h4v5"/>')
   };
   // [id, rótulo, aparece na barra do celular]
-  const COR_VISTA = { progresso: '#8E1B3A', hoje: '#FDAB3D', metas: '#00C875', calendario: '#579BFC', pendencias: '#A25DDC', estudos: '#6161FF', corpo: '#E2445C', carreira: '#00A9A5', hobbies: '#FF7A00', bibliografia: '#FF158A', edital: '#0086C0', ajustes: '#676879' };
+  const COR_VISTA = { progresso: '#8E1B3A', hoje: '#FDAB3D', metas: '#00C875', calendario: '#579BFC', pendencias: '#A25DDC', estudos: '#6161FF', corpo: '#E2445C', carreira: '#00A9A5', hobbies: '#FF7A00', casa: '#B5651D', bibliografia: '#FF158A', edital: '#0086C0', ajustes: '#676879' };
   const VISTAS = [
     ['hoje', 'Hoje', true], ['progresso', 'Progresso', false], ['metas', 'Metas', false], ['calendario', 'Agenda', true], ['pendencias', 'Pendências', false],
-    ['estudos', 'Estudos', true], ['corpo', 'Corpo', false], ['carreira', 'Carreira', false], ['hobbies', 'Hobbies', false],
+    ['estudos', 'Estudos', true], ['corpo', 'Corpo', false], ['carreira', 'Carreira', false], ['hobbies', 'Hobbies', false], ['casa', 'Casa', false],
     ['bibliografia', 'Bibliografia', false], ['edital', 'Edital', false], ['ajustes', 'Ajustes', false]
   ];
 

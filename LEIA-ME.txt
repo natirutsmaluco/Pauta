@@ -1,6 +1,34 @@
-PAUTA (v2.4)
+PAUTA (v2.5)
 Metas, tarefas, estudos, treinos, alimentação, carreira, bibliografia e edital
 do mestrado. Os dados ficam on-line, então o celular e o computador veem a mesma coisa.
+
+NOVO NA 2.5
+- Casa (no menu; no celular, em "Mais"): o trabalho doméstico e de cuidado.
+  - Planta ilustrada com os 12 cômodos em 3 andares (2º andar, térreo e
+    1º subsolo). Cada cômodo fica verde (em dia), laranja (tem tarefa hoje)
+    ou vermelho (atrasado). Toque nele para ver as tarefas.
+  - Cerca de 50 tarefas com periodicidade: cachorros (ração de manhã e à
+    noite, água, passeio, potes, escovação, banho, unhas, antipulgas,
+    vermífugo), quintal dia sim, dia não, subsolo espaçado (banheiro todo
+    mês, depósito a cada 2 meses), cozinha, roupa e cada cômodo. Tudo
+    editável: periodicidade, peso, minutos e "última vez".
+  - Rodízio com a Carol: dia sim, dia não ou por dia da semana. A faixa
+    das próximas duas semanas mostra quem fica com cada dia; toque num dia
+    para trocar. Toque no nome ao lado de uma tarefa para assumi-la só
+    naquele dia.
+  - Pontos: só as tarefas feitas por você contam XP (5, 10 ou 20, pelo
+    peso). As do dia da Carol ficam registradas, sem ponto, a não ser que
+    você as assuma.
+  - Divisão do trabalho no mês, com a parte de cada um.
+  - Conquistas novas, da Teoria da Reprodução Social e de outras teóricas
+    marxistas da esfera da reprodução: Lise Vogel, Wally Seccombe,
+    Leopoldina Fortunati, Silvia Federici, Maria Mies, Heleieth Saffioti,
+    Alexandra Kollontai, Susan Ferguson, Martha Gimenez, Helena Hirata e
+    Danièle Kergoat, Tithi Bhattacharya, Selma James, Kathi Weeks, Angela
+    Davis e Johanna Brenner.
+
+ATUALIZAR DA 2.4 PARA A 2.5
+- Arquivo novo: casa.js. Não precisa rodar nada no Supabase.
 
 NOVO NA 2.4
 - Estudos > Inglês > Baralhos: repetição espaçada no estilo do Anki.
@@ -215,6 +243,7 @@ ARQUIVOS (pasta única, sem subpastas, como o Ex Libris)
   processo.js         pós em Processo Civil (PUC-SP Digital)
   legale.js           Pós Legale (Advocacia Trabalhista e Riscos Cíveis)
   baralhos.js         baralhos de inglês com repetição espaçada
+  casa.js             casa: tarefas domésticas, rodízio e planta
   vendor/pdfjs/       leitor de PDF (pdf.js, licença Apache 2.0)
   config.js           SUAS CHAVES: é o único arquivo que você edita
   jogo.js             XP, níveis, sequência e conquistas

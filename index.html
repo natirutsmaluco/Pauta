@@ -565,6 +565,34 @@ body.anki-aberto{overflow:hidden}
 .imp-linha{display:grid;grid-template-columns:22px 40px 1fr;gap:6px;align-items:center}
 .imp-campos{display:flex;flex-direction:column;gap:3px}
 .imp-campos input{font-size:.86rem;padding:5px 8px;min-height:0}
+/* 2.5 · casa: rodízio, planta e divisão do trabalho */
+.casa-dias{display:flex;gap:6px;overflow-x:auto;padding:2px 2px 10px;margin-bottom:6px;scrollbar-width:thin}
+.casa-dia{flex:none;width:68px;border:1px solid var(--linha);border-radius:12px;background:var(--vidro);padding:6px 4px;display:flex;flex-direction:column;align-items:center;gap:1px;cursor:pointer;font:inherit;color:inherit}
+.casa-dia .ds{font-size:.72rem;color:var(--mute);text-transform:capitalize}.casa-dia b{font-size:1.05rem}
+.casa-dia .qn{font-size:.72rem;font-weight:700;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.casa-dia.q-eu{border-color:color-mix(in srgb,var(--acento) 45%,var(--linha))}.casa-dia.q-eu .qn{color:var(--acento)}
+.casa-dia.q-carol{border-color:color-mix(in srgb,#A25DDC 45%,var(--linha))}.casa-dia.q-carol .qn{color:#8a44c4}
+.casa-dia.hoje{box-shadow:0 0 0 2px var(--acento) inset}
+.casa-quem{flex:none;border-radius:999px;border:1px solid var(--linha);padding:3px 10px;font:600 .78rem/1.4 inherit;font-family:inherit;cursor:pointer;background:var(--vidro);white-space:nowrap}
+.casa-quem small{font-weight:700;opacity:.8}
+.casa-quem.q-eu{color:var(--acento);border-color:color-mix(in srgb,var(--acento) 40%,var(--linha));background:color-mix(in srgb,var(--acento) 8%,var(--vidro))}
+.casa-quem.q-carol{color:#8a44c4;border-color:color-mix(in srgb,#A25DDC 40%,var(--linha));background:color-mix(in srgb,#A25DDC 8%,var(--vidro))}
+.casa-quem:disabled{cursor:default;opacity:.75}.casa-quem.mini{padding:0 7px;font-size:.7rem}
+.casa-item.feito .titulo{text-decoration:line-through;color:var(--mute)}
+.atrasado{color:#c92a2a;font-weight:600}
+.planta{width:100%;height:auto;display:block}
+.planta-laje{fill:var(--vidrob);stroke:var(--linha)}
+.planta-andar{font-size:12px;font-weight:700;fill:var(--mute)}
+.planta-nome{font-size:12px;font-weight:600;fill:var(--ink);pointer-events:none}
+.planta-st{font-size:10.5px;font-weight:700;pointer-events:none}
+.planta-n{font-size:11px;font-weight:700;fill:#fff;pointer-events:none}
+.planta-pata{fill:#8b5e34;opacity:.55;pointer-events:none}
+.planta-comodo{cursor:pointer;outline:none}
+.planta-comodo:hover rect,.planta-comodo:focus-visible rect{fill-opacity:.36}
+.planta-comodo:focus-visible rect{stroke-width:3;stroke-dasharray:5 3}
+.casa-barra{display:flex;height:14px;border-radius:999px;overflow:hidden;background:var(--vidrob);margin:4px 0 8px}
+.casa-barra i{display:block;height:100%}.casa-barra .q-eu{background:var(--acento)}.casa-barra .q-carol{background:#A25DDC}
+.casa-prox{padding:6px 0;border-bottom:1px solid var(--linha);font-size:.9rem;line-height:1.5}
 @media print{nav#nav{display:none}#app{display:block}}
 </style>
 </head>
@@ -610,6 +638,7 @@ body.anki-aberto{overflow:hidden}
 <script src="processo.js"></script>
 <script src="legale.js"></script>
 <script src="baralhos.js"></script>
+<script src="casa.js"></script>
 <script src="jogo.js"></script>
 </body>
 </html>
