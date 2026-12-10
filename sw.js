@@ -1,7 +1,7 @@
 // PAUTA · service worker
 // Para publicar uma versão nova, mude o número abaixo (pauta-v2 -> pauta-v3).
-const V = 'pauta-v9';
-const SHELL = ['./', './index.html', './app.js', './util.js', './dados.js', './onenote.js', './semente.js', './config.js', './metas.js', './estudos.js', './corpo.js', './carreira.js', './hobbies.js', './processo.js', './legale.js', './jogo.js',
+const V = 'pauta-v10';
+const SHELL = ['./', './index.html', './app.js', './util.js', './dados.js', './onenote.js', './semente.js', './config.js', './metas.js', './estudos.js', './corpo.js', './carreira.js', './hobbies.js', './processo.js', './legale.js', './baralhos.js', './jogo.js',
   './manifest.webmanifest', './icon-192.png', './icon-512.png', './maskable-512.png'];
 
 self.addEventListener('install', e => {
@@ -9,7 +9,7 @@ self.addEventListener('install', e => {
 });
 
 self.addEventListener('activate', e => {
-  e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== V).map(k => caches.delete(k)))).then(() => self.clients.claim()));
+  e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== V && k !== 'pauta-audio').map(k => caches.delete(k)))).then(() => self.clients.claim()));
 });
 
 // Só os arquivos do próprio app passam por aqui (rede primeiro, cópia local se estiver sem internet).

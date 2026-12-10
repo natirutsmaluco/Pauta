@@ -1,6 +1,35 @@
-PAUTA (v2.3)
+PAUTA (v2.4)
 Metas, tarefas, estudos, treinos, alimentação, carreira, bibliografia e edital
 do mestrado. Os dados ficam on-line, então o celular e o computador veem a mesma coisa.
+
+NOVO NA 2.4
+- Estudos > Inglês > Baralhos: repetição espaçada no estilo do Anki.
+  - Cada cartão tem a frase em inglês, a tradução, os trechos em destaque
+    e o áudio. Sem áudio, o app usa a voz do navegador.
+  - Revisão com Errei, Difícil, Bom e Fácil, que mostram quando o cartão
+    volta. Os cartões novos passam por 1 e 10 minutos; os seguintes vêm
+    em 1 dia, depois 2 a 3 vezes mais e assim por diante. O dia vira às 4h,
+    como no Anki. Teclas: espaço vira e responde Bom, 1 a 4 respondem,
+    R repete o áudio, Ctrl+Z desfaz. Botão 0,75x para ouvir mais devagar.
+  - "Importar aula": escolha os áudios numerados das frases (001, 002…),
+    o PDF da aula do Mairo e, se quiser, os áudios da história completa. O
+    app lê o "Texto linha a linha", junta cada frase ao áudio do mesmo número,
+    traz a tradução e os trechos em azul, e guarda o "Texto para treinamento"
+    com os áudios da história para escutar no próprio baralho.
+  - "Frase": para a mineração de sentenças, com áudio opcional. Ponha entre
+    *asteriscos* os trechos que quer destacar.
+  - Ajustes por baralho: novos por dia e o que aparece na frente (áudio e
+    frase, só o áudio, ou a tradução para treinar a produção).
+  - O tempo de revisão conta nos 20 minutos de inglês do dia, e cada cartão
+    revisado vale 1 XP (até 60 por dia).
+  - Os áudios ficam na sua pasta de arquivos do Supabase (privada) e ganham
+    uma cópia no aparelho na primeira vez que tocam, para funcionar sem
+    internet. Nada do conteúdo das aulas vai para o GitHub.
+- A antiga lista "Frases e palavras" virou o baralho "Minhas frases".
+
+ATUALIZAR DA 2.3 PARA A 2.4
+- Arquivos novos: baralhos.js e a pasta vendor/pdfjs (leitor de PDF usado
+  só na importação). Não precisa rodar nada no Supabase.
 
 NOVO NA 2.3
 - Estudos > Pós Legale: a Pós-Social em Advocacia Trabalhista e Gestão de
@@ -185,6 +214,8 @@ ARQUIVOS (pasta única, sem subpastas, como o Ex Libris)
   hobbies.js          hobbies, experiências e avaliações
   processo.js         pós em Processo Civil (PUC-SP Digital)
   legale.js           Pós Legale (Advocacia Trabalhista e Riscos Cíveis)
+  baralhos.js         baralhos de inglês com repetição espaçada
+  vendor/pdfjs/       leitor de PDF (pdf.js, licença Apache 2.0)
   config.js           SUAS CHAVES: é o único arquivo que você edita
   jogo.js             XP, níveis, sequência e conquistas
   sw.js               funcionamento como app instalado

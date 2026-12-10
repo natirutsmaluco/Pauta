@@ -491,7 +491,6 @@
     const ig = ingles(), atual = ig.etapa || 1, et = ETAPAS[atual - 1];
     const ini = (ig.inicio || {})[atual];
     const minEtapa = ini ? P.minutosEstudo('ingles', ini, D.hoje()) : 0;
-    const palavras = P.itens('palavra'), rec = palavras.filter(p => p.dados.status === 'Reconheço').length;
     const testes = P.registros('teste-ingles').sort((a, b) => b.data.localeCompare(a.data));
     const prev = ini && et.meses ? D.iso(D.somaMes(D.data(ini), et.meses)) : null;
     const hojeMin = P.minutosEstudo('ingles', D.hoje(), D.hoje());
@@ -507,11 +506,7 @@
       <section class="cartao"><h2>Caminho até o B1</h2><div class="etapas">${ETAPAS.map(e => `<div class="etapa${e.n === atual ? ' atual' : ''}${e.n < atual ? ' feita' : ''}"><span class="n">${e.n < atual ? '✓' : e.n}</span>
         <div><b>${esc(e.nome)}</b>${e.meses ? ` <span class="vazio" style="font-size:.8rem">· ~${e.meses} meses no curso</span>` : ''}${(ig.fim || {})[e.n] ? `<div class="vazio" style="padding:0;font-size:.8rem">concluída em ${D.curta(ig.fim[e.n])}</div>` : ''}</div></div>`).join('')}</div>
         <p class="vazio" style="font-size:.82rem">O curso não faz equivalência oficial entre etapas e níveis do Quadro Europeu. Por isso a meta do B1 é medida com testes de nivelamento.</p></section>
-      <section class="cartao"><h2>Frases e palavras <span class="n">${palavras.length}</span><span class="dir"><button class="btn pequeno" data-acao="palavra-nova">${IC.mais} Frase</button></span></h2>
-        <p class="vazio" style="padding:0 0 8px;font-size:.85rem">Para a mineração de sentenças: guarde a frase onde a palavra apareceu. ${rec} já reconhecidas.</p>
-        ${palavras.length ? `<div class="lista">${[...palavras].reverse().slice(0, 12).map(p => `<div class="item" data-acao="palavra-editar" data-id="${p.id}"><div class="corpo"><div class="titulo" lang="en">${esc(p.dados.termo)}</div>
-          <div class="meta">${p.dados.significado ? esc(p.dados.significado) + ' · ' : ''}<span class="pilula ${p.dados.status === 'Reconheço' ? 'ok' : p.dados.status === 'Aprendendo' ? 'aviso' : ''}">${esc(p.dados.status)}</span></div>
-          ${p.dados.frase ? `<div class="meta" lang="en" style="font-style:italic">${esc(p.dados.frase)}</div>` : ''}</div></div>`).join('')}</div>` : '<p class="vazio">Nenhuma frase ainda.</p>'}</section>
+      ${P.secaoBaralhos ? P.secaoBaralhos() : ''}
       <section class="cartao"><h2>Testes de nivelamento <span class="dir"><button class="btn pequeno" data-acao="ingles-teste">${IC.mais} Teste</button></span></h2>
         ${testes.length ? `<div class="lista">${testes.map(t => `<div class="item" data-acao="registro-apagar" data-id="${t.id}"><span class="pilula lilas">${esc(t.dados.nivel)}</span><div class="corpo"><div class="titulo">${esc(t.dados.onde || 'Teste')}${t.dados.nota ? ' · ' + esc(t.dados.nota) : ''}</div><div class="meta">${D.curta(t.data)}</div></div></div>`).join('')}</div>`
           : '<p class="vazio">Faça um teste agora para ter o ponto de partida. Depois, um a cada três meses.</p>'}</section>

@@ -528,6 +528,43 @@ details.mod summary .corpo .vazio{padding:0;font-size:.8rem}
 details.mod .mod-corpo{padding:0 12px 12px 48px;font-size:.9rem}
 details.mod .mod-corpo p{margin:0 0 6px}
 @media (max-width:640px){details.mod .mod-corpo{padding-left:12px}}
+/* 2.4 · baralhos de inglês (repetição espaçada) */
+mark.chunk{background:color-mix(in srgb,#1a9bb3 18%,transparent);color:inherit;border-radius:4px;padding:0 2px;box-shadow:inset 0 -2px 0 color-mix(in srgb,#1a9bb3 55%,transparent)}
+.c-novo{color:#2f6fdc}.c-aprend{color:#d9480f}.c-rev{color:#2b8a3e}
+.anki-lista{display:flex;flex-direction:column;gap:4px}
+.anki-linha{display:grid;grid-template-columns:1fr 56px 56px 60px auto;gap:8px;align-items:center;padding:8px 10px;border:1px solid var(--linha);border-radius:12px;background:var(--vidro)}
+.anki-linha.cab{border:0;background:none;padding:0 10px;font-size:.75rem;color:var(--mute);font-weight:600}
+.anki-linha .num{font-weight:700;text-align:center}.anki-linha.cab span{text-align:center}.anki-linha.cab span:first-child{text-align:left}
+.anki-linha button.link{all:unset;cursor:pointer;display:flex;flex-direction:column;min-width:0}
+.anki-linha button.link:focus-visible{outline:2px solid var(--acento);border-radius:6px}
+.anki-linha button.link small{padding:0;font-size:.78rem}
+@media (max-width:640px){.anki-linha{grid-template-columns:1fr 34px 34px 34px;}.anki-linha>.btn{grid-column:1/-1}.anki-linha.cab span:last-child{display:none}}
+body.anki-aberto{overflow:hidden}
+.anki-tela{position:fixed;inset:0;z-index:60;background:var(--bg);display:flex;flex-direction:column;padding:max(12px,env(safe-area-inset-top)) 16px max(12px,env(safe-area-inset-bottom))}
+.anki-tela[hidden]{display:none}
+.anki-topo{display:flex;align-items:center;gap:12px;max-width:760px;width:100%;margin:0 auto}
+.anki-deck{flex:1;font-weight:600;color:var(--mute);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.anki-cont{font-weight:700;font-variant-numeric:tabular-nums;display:flex;gap:10px}
+.anki-cartao{flex:1;overflow:auto;max-width:760px;width:100%;margin:12px auto;display:flex;flex-direction:column;justify-content:center;text-align:center;padding:12px}
+.anki-en{font-size:clamp(1.35rem,4.2vw,2rem);line-height:1.45;margin:0 0 6px;font-weight:600}
+.anki-pt{font-size:clamp(1.05rem,3.2vw,1.35rem);line-height:1.5;color:var(--mute);margin:0}
+.anki-dica{color:var(--mute);margin:0}
+.anki-nota{font-size:.9rem;color:var(--mute);white-space:pre-line;margin-top:12px}
+.anki-cartao hr{border:0;border-top:1px solid var(--linha);width:60%;margin:18px auto}
+.anki-audio{display:flex;gap:8px;justify-content:center;margin-top:16px}
+.anki-base{max-width:760px;width:100%;margin:0 auto}
+.anki-virar{width:100%;min-height:56px;font-size:1.05rem;display:flex;gap:10px;justify-content:center;align-items:center}
+.anki-virar small{opacity:.7;font-weight:400}
+.anki-notas{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.anki-notas .btn{min-height:62px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;padding:6px}
+.anki-notas small{font-size:.78rem;opacity:.8;font-weight:500}
+.anki-n1{border-color:#e03131;color:#c92a2a}.anki-n2{border-color:#f08c00;color:#d9480f}.anki-n3{border-color:#2f9e44;color:#2b8a3e}.anki-n4{border-color:#1c7ed6;color:#1864ab}
+.anki-rodape{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:10px;font-size:.8rem}
+@media (max-width:520px){.anki-rodape .vazio{display:none}}
+.imp-tab{display:flex;flex-direction:column;gap:6px;max-height:46vh;overflow:auto;padding-right:4px}
+.imp-linha{display:grid;grid-template-columns:22px 40px 1fr;gap:6px;align-items:center}
+.imp-campos{display:flex;flex-direction:column;gap:3px}
+.imp-campos input{font-size:.86rem;padding:5px 8px;min-height:0}
 @media print{nav#nav{display:none}#app{display:block}}
 </style>
 </head>
@@ -572,6 +609,7 @@ details.mod .mod-corpo p{margin:0 0 6px}
 <script src="hobbies.js"></script>
 <script src="processo.js"></script>
 <script src="legale.js"></script>
+<script src="baralhos.js"></script>
 <script src="jogo.js"></script>
 </body>
 </html>
