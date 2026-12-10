@@ -500,6 +500,34 @@ details.menu .pop a:hover,details.menu .pop button:hover{background:var(--hover)
   .meta-linha .xpm{display:none}
   .marcos{margin-left:46px}
 }
+/* 2.2 · hobbies (estrelas, sim/talvez/não) e pós em Processo Civil */
+.estrelas{display:inline-flex;flex-direction:row-reverse;justify-content:flex-end;gap:2px;margin-top:2px}
+.estrelas input{position:absolute;opacity:0;width:1px;height:1px;pointer-events:none}
+.estrelas label{font-size:1.7rem;line-height:1;cursor:pointer;color:var(--linha2);transition:color .1s,transform .1s;padding:0 1px}
+.estrelas label:hover,.estrelas label:hover~label,.estrelas input:checked~label{color:#FDAB3D}
+.estrelas label:hover{transform:scale(1.12)}
+.estrelas input:focus-visible+label{outline:2px solid var(--acento);outline-offset:2px;border-radius:4px}
+.estrelas-ver{display:inline-flex;gap:1px;font-size:.95rem;line-height:1;vertical-align:-1px}
+.estrelas-ver i{font-style:normal;color:var(--linha2)}
+.estrelas-ver i.on{color:#FDAB3D}
+.seg.radio label{position:relative;padding:6px 16px;cursor:pointer;font-weight:600;font-size:.88rem;color:var(--mute);border-radius:9px}
+.seg.radio input{position:absolute;opacity:0;width:1px;height:1px}
+.seg.radio label:has(input:checked){background:var(--vidro);color:var(--acento);box-shadow:0 1px 4px rgba(46,42,44,.14)}
+.seg.radio label:has(input:focus-visible){outline:2px solid var(--acento)}
+.cartao.hobby h2{gap:8px}
+.chip.marcado{border-color:var(--verde);background:color-mix(in srgb,var(--verde) 14%,var(--vidro))}
+.mods{display:flex;flex-direction:column;gap:6px}
+details.mod{border:1px solid var(--linha);border-radius:12px;background:var(--vidro)}
+details.mod[open]{border-color:color-mix(in srgb,#B5431F 45%,var(--linha))}
+details.mod summary{display:flex;gap:10px;align-items:center;padding:9px 12px;cursor:pointer;list-style:none}
+details.mod summary::-webkit-details-marker{display:none}
+details.mod summary .n{width:26px;height:26px;border-radius:50%;display:grid;place-items:center;font-weight:700;font-size:.8rem;background:var(--vidrob);flex:none}
+details.mod.feito summary .n{background:var(--verde);color:#fff}
+details.mod summary .corpo{flex:1;min-width:0;display:flex;flex-direction:column;font-size:.92rem}
+details.mod summary .corpo .vazio{padding:0;font-size:.8rem}
+details.mod .mod-corpo{padding:0 12px 12px 48px;font-size:.9rem}
+details.mod .mod-corpo p{margin:0 0 6px}
+@media (max-width:640px){details.mod .mod-corpo{padding-left:12px}}
 @media print{nav#nav{display:none}#app{display:block}}
 </style>
 </head>
@@ -541,6 +569,8 @@ details.menu .pop a:hover,details.menu .pop button:hover{background:var(--hover)
 <script src="estudos.js"></script>
 <script src="corpo.js"></script>
 <script src="carreira.js"></script>
+<script src="hobbies.js"></script>
+<script src="processo.js"></script>
 <script src="jogo.js"></script>
 </body>
 </html>

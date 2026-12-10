@@ -40,11 +40,8 @@
       m('Currículo jurídico revisado', '2026-12-31'), m('LinkedIn atualizado', '2027-01-15'), m('Lista de 30 empresas-alvo', '2027-01-31'),
       m('10 conversas de networking', '2027-04-30'), m('Primeira entrevista', '2027-05-31'), m('Proposta aceita', '2027-12-31')] } }
   ];
-  const HOBBIES_PADRAO = ['Escalada indoor', 'Cerâmica', 'Fotografia de rua', 'Xadrez on-line', 'Cozinhar um prato novo por semana', 'Trilha em parque estadual'];
-
   P.ganchos.semente.push(async () => {
     if (!S.metas.length) await S.db.inserirVarios('metas', METAS_PADRAO.map(x => ({ ...x, ativa: true })));
-    if (!P.itens('hobby').length) await S.db.inserirVarios('itens', HOBBIES_PADRAO.map(nome => ({ tipo: 'hobby', dados: { nome, status: 'Quero testar' } })));
   });
 
   // ------------------------------------------------------------------
@@ -57,9 +54,15 @@
   const soma = (lista, f) => lista.reduce((a, x) => a + (Number(f(x)) || 0), 0);
   const fmtN = n => Number.isInteger(n) ? String(n) : n.toFixed(1).replace('.', ',');
 
+  P.fontesMeta = P.fontesMeta || {};
   function estado(meta, chave) {
     const d = meta.dados || {}, fonte = d.fonte || 'check';
     const manual = !!marcadaManual(meta, chave);
+    if (P.fontesMeta[fonte]) {
+      const r = P.fontesMeta[fonte](meta, chave) || {};
+      const alvo = r.alvo || 1, valor = r.valor || 0, pct = Math.min(1, valor / alvo);
+      return { valor, alvo, pct: manual ? 1 : pct, ok: manual || pct >= 1, manual, texto: r.texto || '', extra: r.extra || '', neutro: !!r.neutro };
+    }
     let valor = 0, alvo = d.alvo || 1, texto = '', extra = '', neutro = false;
     if (meta.periodo === 'dia') {
       const modo = modoDo(chave);
@@ -75,7 +78,7 @@
         valor = P.minutosEstudo ? P.minutosEstudo(fonte.split(':')[1], chave, chave) : 0;
         texto = `${valor} de ${alvo} min`;
       } else if (fonte === 'paginas') {
-        valor = soma(P.registros('leitura', r => r.data === chave), r => r.dados.paginas); texto = `${valor} de ${alvo} páginas`;
+        valor = soma(P.registros('leitura', r => r.data === chave && !(P.ehLiteratura && P.ehLiteratura(r))), r => r.dados.paginas); texto = `${valor} de ${alvo} páginas`;
       } else if (fonte === 'aulas') {
         valor = P.registros('aula', r => r.data === chave && (r.dados.tema || 'direito') === 'direito').length; texto = `${valor} de ${alvo} aula${alvo > 1 ? 's' : ''}`;
       } else if (fonte === 'curriculos') {
@@ -171,7 +174,7 @@
     treino: ['Registrar treino', 'treino-registrar'], 'estudo:ingles': ['Foco 20 min', 'foco-ingles'], paginas: ['+ páginas', 'leitura-registrar'],
     aulas: ['+1 aula', 'aula-registrar'], curriculos: ['+ currículo', 'candidatura-nova'], quantidade: ['+ registrar', 'meta-valor'],
     'livro-fichado': ['Bibliografia', 'ir-bibliografia'], modulos: ['Cursos', 'ir-cursos'], hobbies: ['Hobbies', 'ir-hobbies'], escrita: ['Produção', 'ir-producao'],
-    publicacoes: ['Produção', 'ir-producao'], peso: ['Registrar peso', 'peso-registrar']
+    publicacoes: ['Produção', 'ir-producao'], peso: ['Registrar peso', 'peso-registrar'], 'pos-dpc': ['Abrir a pós', 'ir-dpc']
   };
   function linhaMeta(meta, chave, comMarcos) {
     const e = estado(meta, chave), d = meta.dados || {};
@@ -226,7 +229,7 @@
     if (abaPag === 'dia' || abaPag === 'mes' || abaPag === 'ano') {
       const chave = chaveDe(abaPag), lista = ativas(abaPag);
       corpo = `<section class="cartao">${lista.length ? `<div class="lista">${lista.map(x => linhaMeta(x, chave, true) + (abaPag === 'dia' ? pontosSemana(x) : '') + (abaPag === 'ano' && x.dados.nota ? `<p class="vazio" style="margin:2px 0 8px 46px;font-size:.82rem">${esc(x.dados.nota)}</p>` : '')).join('')}</div>` : '<p class="vazio">Nenhuma meta.</p>'}</section>`;
-      if (abaPag === 'mes') corpo += cartaoHobbies();
+      if (abaPag === 'mes') corpo += cartaoHobbiesMes();
     }
     if (abaPag === 'semana') corpo = revisaoSemana();
     if (abaPag === 'gerenciar') corpo = gerenciar();
@@ -245,12 +248,11 @@
     return h + '</div>';
   }
 
-  function cartaoHobbies() {
-    const hs = P.itens('hobby');
-    const ord = { 'Testando': 0, 'Quero testar': 1, 'Mantive': 2, 'Testei': 3, 'Não curti': 4 };
-    return `<section class="cartao" style="margin-top:16px"><h2>Hobbies para experimentar <span class="dir"><button class="btn pequeno" data-acao="hobby-novo">${IC.mais} Hobby</button></span></h2>
-      ${hs.length ? `<div class="lista">${[...hs].sort((a, b) => (ord[a.dados.status] ?? 9) - (ord[b.dados.status] ?? 9)).map(h => `<div class="item" data-acao="hobby-editar" data-id="${h.id}">
-        <div class="corpo"><div class="titulo">${esc(h.dados.nome)}</div><div class="meta"><span class="pilula ${h.dados.status === 'Mantive' ? 'ok' : h.dados.status === 'Testando' ? 'aviso' : ''}">${esc(h.dados.status)}</span>${h.dados.testado_em ? ' · testado em ' + D.curta(h.dados.testado_em) : ''}${h.dados.notas ? ' · ' + esc(h.dados.notas) : ''}</div></div></div>`).join('')}</div>` : '<p class="vazio">Liste ideias de hobbies e marque quando testar.</p>'}</section>`;
+  function cartaoHobbiesMes() {
+    const mes = D.hoje().slice(0, 7), hs = P.itens('hobby');
+    const novos = hs.filter(h => (h.dados.testado_em || '').startsWith(mes)), fila = hs.filter(h => h.dados.status === 'Quero testar').length;
+    return `<section class="cartao" style="margin-top:16px"><h2>Hobbies <span class="dir"><button class="btn pequeno" data-acao="ir-hobbies">Abrir Hobbies</button></span></h2>
+      <p class="vazio" style="padding:0">${novos.length ? 'Testado este mês: ' + novos.map(h => esc(h.dados.nome)).join(', ') + '.' : 'Nenhum hobby novo este mês ainda.'} ${fila} ideia(s) na fila. A lista, as avaliações e o “quero repetir” ficam na seção Hobbies.</p></section>`;
   }
 
   function revisaoSemana() {
@@ -261,7 +263,8 @@
     const treinos = P.registros('treino', daSemana).length, plan = [...Array(7)].filter((_, i) => P.planoTreino && P.planoTreino(D.iso(D.soma(ini, i)))).length;
     kp.push([`${treinos}/${plan || 5}`, 'treinos']);
     kp.push([P.minutosEstudo ? P.minutosEstudo('ingles', isoIni, isoFim) + ' min' : '—', 'de inglês']);
-    kp.push([soma(P.registros('leitura', daSemana), r => r.dados.paginas), 'páginas lidas']);
+    kp.push([P.paginasEstudo ? P.paginasEstudo(isoIni, isoFim) : soma(P.registros('leitura', daSemana), r => r.dados.paginas), 'páginas de estudo']);
+    if (P.paginasLiteratura) kp.push([P.paginasLiteratura(isoIni, isoFim), 'páginas de literatura']);
     kp.push([P.registros('aula', daSemana).length, 'videoaulas']);
     kp.push([P.itens('candidatura').filter(c => c.dados.data >= isoIni && c.dados.data <= isoFim).length, 'currículos']);
     kp.push([P.minutosEstudo ? Math.round(P.minutosEstudo(null, isoIni, isoFim) / 60 * 10) / 10 + ' h' : '—', 'de estudo no total']);
@@ -293,7 +296,7 @@
   const FONTES = { treino: 'automática: treinos registrados', 'estudo:ingles': 'automática: minutos de inglês', paginas: 'automática: páginas registradas', aulas: 'automática: videoaulas registradas',
     curriculos: 'automática: currículos enviados', 'livro-fichado': 'automática: bibliografia', modulos: 'automática: módulos concluídos', hobbies: 'automática: hobbies testados',
     escrita: 'automática: produção acadêmica', publicacoes: 'automática: publicações', peso: 'automática: peso', mestrado: 'etapas', marcos: 'etapas', ingles: 'etapas', carreira: 'etapas',
-    quantidade: 'quantidade registrada por você', check: 'marcar como feita' };
+    quantidade: 'quantidade registrada por você', check: 'marcar como feita', 'pos-dpc': 'automática: módulos da pós em Processo Civil' };
   const descFonte = x => { const d = x.dados || {}; return `${FONTES[d.fonte || 'check'] || d.fonte}${d.alvo && !['peso'].includes(d.fonte) ? ` · alvo ${d.alvo} ${d.unidade || ''}` : ''}${d.minimo ? ` · mínimo ${d.minimo}` : ''}`; };
 
   function editarMeta(meta) {
@@ -337,25 +340,6 @@
     }
   }
 
-  function editarHobby(h) {
-    const novo = !h; h = h || { dados: { nome: '', status: 'Quero testar' } };
-    P.dialogo({
-      titulo: novo ? 'Novo hobby' : 'Hobby',
-      corpo: `<label class="campo"><span>Hobby</span><input type="text" name="nome" required value="${esc(h.dados.nome)}"></label>
-        <label class="campo"><span>Situação</span><select name="status">${P.opcoes(['Quero testar', 'Testando', 'Testei', 'Mantive', 'Não curti'], h.dados.status)}</select></label>
-        <label class="campo"><span>Notas</span><textarea name="notas" rows="3">${esc(h.dados.notas || '')}</textarea></label>`,
-      rodape: `<div class="esq">${novo ? '' : '<button class="btn perigo" type="button" data-x="apagar">Excluir</button>'}</div><button class="btn" type="button" data-fechar>Cancelar</button><button class="btn primario" value="ok">Salvar</button>`,
-      aoAbrir: f => { const x = f.querySelector('[data-x=apagar]'); if (x) x.onclick = async () => { if (await P.confirmar('Excluir este hobby?', 'Excluir')) P.apagar('itens', h.id); }; },
-      aoEnviar: async f => {
-        const st = f.elements.status.value;
-        const dados = { ...h.dados, nome: f.elements.nome.value.trim(), status: st, notas: f.elements.notas.value };
-        if (st !== 'Quero testar' && !dados.testado_em) dados.testado_em = D.hoje();
-        if (st === 'Quero testar') delete dados.testado_em;
-        await P.salvarItem('hobby', dados, novo ? null : h.id);
-      }
-    });
-  }
-
   function registrarValor(meta) {
     const d = meta.dados || {};
     P.dialogo({
@@ -375,7 +359,6 @@
     'metas-pag': d => { abaPag = d.aba; P.render(); },
     'ir-semana': () => { abaPag = 'semana'; P.irPara('metas'); },
     'metas-ir': d => { abaPag = d.aba; P.irPara('metas'); },
-    'ir-hobbies': () => { abaPag = 'mes'; P.irPara('metas'); },
     'modo-dia': async d => {
       const r = P.registros('dia', x => x.data === D.hoje())[0];
       try { await P.registrar('dia', D.hoje(), { modo: d.modo }, r && r.id); } catch (e) { P.toast(e.message, 'erro'); }
@@ -391,8 +374,6 @@
     'meta-nova': () => editarMeta(null),
     'meta-editar': d => editarMeta(S.metas.find(x => x.id === d.id)),
     'meta-valor': d => registrarValor(S.metas.find(x => x.id === d.id)),
-    'hobby-novo': () => editarHobby(null),
-    'hobby-editar': d => editarHobby(P.itens('hobby').find(x => x.id === d.id)),
     'semana-nota': d => { notaSemana = Number(d.n); $$('[data-acao=semana-nota]').forEach(b => b.setAttribute('aria-pressed', b.dataset.n === d.n)); },
     'semana-salvar': async () => {
       const isoIni = D.iso(segunda(new Date()));

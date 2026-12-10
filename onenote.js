@@ -10,9 +10,18 @@
   const ESCOPOS = 'offline_access openid profile User.Read Notes.ReadWrite';
   const K_TOKENS = 'pauta.ms.tokens';
   const K_FLUXO = 'pauta.ms.fluxo';
+  const K_ERRO = 'pauta.ms.erro';
 
   const clientId = () => (window.CONFIG || {}).microsoftClientId || '';
-  const voltaPara = () => location.origin + location.pathname;
+  // O endereço de retorno é a pasta do app, sem "index.html". No GitHub Pages ele
+  // repete o nome do repositório com as mesmas maiúsculas (ex.: /Pauta/), e a
+  // Microsoft compara letra por letra: /pauta/ e /Pauta/ são endereços diferentes.
+  const voltaPara = () => location.origin + location.pathname.replace(/index\.html?$/i, '');
+
+  function guardarErro(msg, codigo) {
+    try { localStorage.setItem(K_ERRO, JSON.stringify({ msg: String(msg), codigo: codigo || null, em: Date.now() })); } catch {}
+  }
+  function falha(msg, codigo) { guardarErro(msg, codigo); return new Error(msg); }
 
   function aleatorio(n = 64) {
     const a = new Uint8Array(n); crypto.getRandomValues(a);
@@ -34,23 +43,47 @@
     const corpo = new URLSearchParams({ client_id: clientId(), scope: ESCOPOS, ...campos });
     const r = await fetch(`${AUTH}/token`, { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: corpo });
     const j = await r.json().catch(() => ({}));
-    if (!r.ok) throw new Error(explicar(j.error_description || j.error || r.statusText));
+    if (!r.ok) { const bruto = j.error_description || j.error || r.statusText; throw falha(explicar(bruto), codigoDe(bruto)); }
     gravarTokens(j);
   }
 
+  const codigoDe = m => { const x = String(m || '').match(/AADSTS\d+/); return x ? x[0] : null; };
   function explicar(m) {
     const s = String(m);
-    if (/AADSTS9002326|Cross-origin token redemption/i.test(s)) return 'No Azure, o endereço de retorno precisa estar na plataforma "Single-page application" (SPA), não em "Web".';
-    if (/AADSTS50011|redirect_uri/i.test(s)) return 'O endereço de retorno não confere. Cadastre no Azure exatamente: ' + voltaPara();
-    if (/AADSTS700016/i.test(s)) return 'O Client ID do config.js não foi encontrado no Azure.';
-    if (/AADSTS70000|invalid_grant/i.test(s)) return 'A autorização expirou. Conecte o OneNote de novo.';
+    if (/AADSTS9002326|Cross-origin token redemption/i.test(s)) return 'No Azure, o endereço de retorno está na plataforma "Web". Apague-o e cadastre em "Single-page application": ' + voltaPara();
+    if (/AADSTS7000218|client_assertion|client_secret/i.test(s)) return 'A Microsoft pediu uma senha de app (client secret): o endereço de retorno está cadastrado como "Web". Cadastre-o em "Single-page application": ' + voltaPara();
+    if (/AADSTS50011|redirect_uri|reply url|reply address/i.test(s)) return 'O endereço de retorno não confere. No Azure (Authentication › Single-page application), cadastre exatamente, com as mesmas maiúsculas e a barra no final: ' + voltaPara();
+    if (/AADSTS700016/i.test(s)) return 'O Client ID do config.js não foi encontrado na Microsoft. Confira o "Application (client) ID" do app no Azure.';
+    if (/AADSTS50194|AADSTS50020|unauthorized_client|not enabled for consumers|personal Microsoft account/i.test(s)) return 'O app no Azure não aceita contas pessoais. Em App registrations › Pauta › Authentication (ou Manifest), o tipo de conta deve incluir "personal Microsoft accounts".';
+    if (/AADSTS65001|consent_required|interaction_required/i.test(s)) return 'Falta autorizar o Pauta a usar o OneNote. Conecte de novo e aceite a permissão na tela da Microsoft.';
+    if (/access_denied|AADSTS65004/i.test(s)) return 'A autorização foi recusada na tela da Microsoft. Conecte de novo e aceite.';
+    if (/AADSTS70000|AADSTS700082|AADSTS700084|invalid_grant/i.test(s)) return 'A autorização expirou. Conecte o OneNote de novo.';
+    if (/Failed to fetch|NetworkError|Load failed/i.test(s)) return 'Sem conexão com a Microsoft. Confira a internet e tente de novo.';
     return s.split('\r\n')[0].slice(0, 300);
+  }
+  function explicarGraph(status, j) {
+    const e = (j && j.error) || {}, cod = String(e.code || ''), msg = e.message || '';
+    if (status === 401) return 'A Microsoft não aceitou o acesso. Desconecte e conecte o OneNote de novo.';
+    if (status === 403 || /Forbidden|AccessDenied/i.test(cod)) return 'Sem permissão para o OneNote. No Azure, em API permissions, a permissão delegada Notes.ReadWrite precisa estar adicionada; depois conecte de novo e aceite.';
+    if (/30108|30109|30101|30102/.test(cod)) return 'O OneDrive dessa conta ainda não está pronto para o OneNote. Abra o OneNote (web ou app) com essa conta uma vez, crie um caderno e tente de novo.';
+    if (/10008/.test(cod)) return 'Essa conta tem itens demais no OneDrive para a API do OneNote listar. Escolha a seção pelo link da página ou crie um caderno novo.';
+    if (/20102|20112/.test(cod) || status === 404) return 'O caderno ou a seção escolhida não existe mais. Escolha de novo em Ajustes › OneNote.';
+    return (msg || ('Erro ' + status)) + (cod ? ` (código ${cod})` : '');
   }
 
   const OneNote = {
     configurado() { return !!clientId(); },
     conectado() { const t = lerTokens(); return !!(t && (t.refresh || t.expira > Date.now())); },
     desconectar() { gravarTokens(null); },
+    enderecoRetorno: voltaPara,
+    ultimoErro() { try { return JSON.parse(localStorage.getItem(K_ERRO)); } catch { return null; } },
+    limparErro() { localStorage.removeItem(K_ERRO); },
+    async testar() {
+      const conta = await this.conta();
+      const cadernos = await this.cadernos();
+      localStorage.removeItem(K_ERRO);
+      return { conta, cadernos: cadernos.length };
+    },
 
     // Vai para o login da Microsoft; "acao" é retomada na volta
     async conectar(acao) {
@@ -71,9 +104,10 @@
       let fluxo = null; try { fluxo = JSON.parse(localStorage.getItem(K_FLUXO)); } catch {}
       localStorage.removeItem(K_FLUXO);
       history.replaceState(null, '', voltaPara() + location.hash);
-      if (q.has('error')) throw new Error(explicar(q.get('error_description') || q.get('error')));
-      if (!fluxo || fluxo.estado !== q.get('state')) throw new Error('A volta do login da Microsoft não confere. Tente conectar de novo.');
+      if (q.has('error')) { const bruto = q.get('error_description') || q.get('error'); throw falha(explicar(bruto), codigoDe(bruto) || q.get('error')); }
+      if (!fluxo || fluxo.estado !== q.get('state')) throw falha('A volta do login da Microsoft não confere (abriu em outro navegador ou no app instalado?). Conecte de novo pelo mesmo lugar onde o Pauta está aberto.');
       await pedirToken({ grant_type: 'authorization_code', code: q.get('code'), redirect_uri: voltaPara(), code_verifier: fluxo.verificador });
+      localStorage.removeItem(K_ERRO);
       return { ok: true, acao: fluxo.acao };
     },
 
@@ -83,16 +117,17 @@
       if (t.expira - 60000 > Date.now()) return t.access;
       if (!t.refresh) throw new Error('OneNote não conectado.');
       try { await pedirToken({ grant_type: 'refresh_token', refresh_token: t.refresh }); }
-      catch (e) { gravarTokens(null); throw new Error('A conexão com o OneNote expirou. Conecte de novo.'); }
+      catch (e) { gravarTokens(null); throw falha('A conexão com o OneNote expirou. Conecte de novo.'); }
       return lerTokens().access;
     },
 
     async graph(caminho, op = {}, tentou = false) {
       const h = { Authorization: 'Bearer ' + await this.token(), ...(op.headers || {}) };
-      const r = await fetch(GRAPH + caminho, { ...op, headers: h });
+      let r;
+      try { r = await fetch(GRAPH + caminho, { ...op, headers: h }); } catch (e) { throw falha(explicar(e.message)); }
       if (r.status === 401 && !tentou) { const t = lerTokens(); if (t) { t.expira = 0; localStorage.setItem(K_TOKENS, JSON.stringify(t)); } return this.graph(caminho, op, true); }
       const j = await r.json().catch(() => ({}));
-      if (!r.ok) throw new Error((j.error && j.error.message) || r.statusText);
+      if (!r.ok) throw falha(explicarGraph(r.status, j), (j.error && j.error.code) || ('HTTP ' + r.status));
       return j;
     },
 

@@ -6,7 +6,7 @@
   // ---------------- regras de XP ----------------
   const XP = {
     tarefa: 10, focoMin: 1, estudoMin: 0.5, pagina: 1, aula: 15, modulo: 60, treino: 40, peso: 5, refeicao: 2, refeicaoDia: 20,
-    palavra: 3, teste: 50, candidatura: 15, escrito: 100, submetido: 150, publicado: 500, hobby: 50, revisao: 50,
+    palavra: 3, teste: 50, candidatura: 15, escrito: 100, submetido: 150, publicado: 500, hobby: 50, hobbyVez: 15, revisao: 50,
     livroLido: 50, livroFichado: 100, evento: 60, apresentacao: 200, palestra: 250, metaDia: 20, diaPerfeito: 50, metaMes: 150, etapa: 300, metaAno: 1000
   };
   const COMO = [
@@ -16,7 +16,7 @@
     ['Pesagem (1 por dia)', XP.peso], ['Refeição registrada (até 20 XP/dia)', XP.refeicao], ['Tarefa concluída', XP.tarefa],
     ['Currículo enviado', XP.candidatura], ['Palavra ou frase nova em inglês', XP.palavra], ['Teste de nível de inglês', XP.teste],
     ['Livro lido / fichado', `${XP.livroLido} / ${XP.livroFichado}`], ['Texto escrito / submetido / publicado', `${XP.escrito} / ${XP.submetido} / ${XP.publicado}`],
-    ['Evento acadêmico / trabalho apresentado / palestra', `${XP.evento} / ${XP.apresentacao} / ${XP.palestra}`], ['Hobby novo testado', XP.hobby], ['Revisão da semana', XP.revisao]
+    ['Evento acadêmico / trabalho apresentado / palestra', `${XP.evento} / ${XP.apresentacao} / ${XP.palestra}`], ['Hobby novo testado', XP.hobby], ['Experiência de hobby registrada', XP.hobbyVez], ['Livro de literatura terminado', XP.livroLido], ['Revisão da semana', XP.revisao]
   ];
 
   // nível L começa em 100·L·(L−1) XP; o título acompanha faixas de níveis
@@ -81,6 +81,7 @@
         case 'refeicao': { const ja = refDia.get(iso) || 0; const n = Math.min(XP.refeicao, XP.refeicaoDia - ja); if (n > 0) { refDia.set(iso, ja + n); add(iso, n); } break; }
         case 'teste-ingles': add(iso, XP.teste); if (/^(B1|B2|C1|C2)/i.test(d.nivel || '')) c.b1++; if (/^(B2|C1|C2)/i.test(d.nivel || '')) c.b2++; break;
         case 'semana': add(iso, XP.revisao); break;
+        case 'hobby': add(iso, XP.hobbyVez); break;
         case 'evento': { c.eventos++; const t = d.tipo || 'Ouvinte'; if (t === 'Apresentação') c.apresentacoes++; if (t === 'Palestra') { c.palestras++; c.apresentacoes++; }
           if (/renapedts/i.test(d.nome || '')) c.renapedts = 1; add(iso, t === 'Palestra' ? XP.palestra : t === 'Apresentação' ? XP.apresentacao : XP.evento); break; }
       }
@@ -100,6 +101,7 @@
         if (d.submetido_em) { c.submetidos++; add(d.submetido_em, XP.submetido); }
         if (d.publicado_em) { c.publicados++; add(d.publicado_em, XP.publicado); }
       } else if (x.tipo === 'hobby' && d.testado_em) { c.hobbies++; add(d.testado_em, XP.hobby); }
+      else if (x.tipo === 'literatura' && d.status === 'Lido' && d.fim) { c.lidos++; add(d.fim, XP.livroLido); }
     }
     for (const b of S.bibliografia) {
       if (b.concluido_em) { c.lidos++; add(b.concluido_em, XP.livroLido); }

@@ -13,9 +13,11 @@
     mestrado: { nome: 'Mestrado e TCC', curto: 'Mestrado e TCC', cor: '#E2445C' },
     escrita: { nome: 'Escrita acadêmica', curto: 'Escrita', cor: '#00A9A5' },
     curso: { nome: 'Curso on-line', curto: 'Curso', cor: '#00C875' },
+    processo: { nome: 'Pós · Processo Civil (PUC-SP)', curto: 'Processo Civil', cor: '#B5431F' },
     outro: { nome: 'Outro estudo', curto: 'Outro', cor: '#676879' }
   };
   P.TRILHAS = TRILHAS;
+  P.abasEstudos = P.abasEstudos || []; // outros módulos acrescentam abas: [id, rótulo, função]
   const b = (trilha, min) => ({ trilha, min });
   const PLANO_PADRAO = {
     1: [b('ingles', 20), b('direito', 30), b('mestrado', 50), b('leitura', 30)],
@@ -47,6 +49,8 @@
   const ingles = () => S.prefs.ingles || { etapa: 1, inicio: {}, aulas: {} };
   const gravarEst = patch => P.gravarPrefs({ estudos: { ...est(), ...patch } });
   const gravarIngles = patch => P.gravarPrefs({ ingles: { ...ingles(), ...patch } });
+  P.planoEstudos = plano;
+  P.gravarPlanoEstudos = p => gravarEst({ plano: p });
 
   P.ganchos.semente.push(async () => {
     if (!S.prefs.estudos) await P.gravarPrefs({ estudos: { plano: PLANO_PADRAO, foco: FOCO_PADRAO } });
@@ -246,7 +250,7 @@
     const obras = S.bibliografia.filter(o => o.status === 'Lendo').concat(S.bibliografia.filter(o => o.status === 'A ler'));
     const sel = obraId || (obras[0] && obras[0].id) || '';
     P.dialogo({
-      titulo: 'Registrar leitura',
+      titulo: 'Leitura de estudos',
       corpo: `<label class="campo"><span>Livro ou texto</span><select name="obra"><option value="">Outro (não está na bibliografia)</option>${obras.map(o => `<option value="${o.id}"${o.id === sel ? ' selected' : ''}>${o.status === 'Lendo' ? '● ' : ''}${esc(titObra(o))}</option>`).join('')}</select></label>
         <div class="tres"><label class="campo"><span>Parei na página</span><input type="number" min="0" name="ate"></label>
           <label class="campo"><span>ou páginas lidas</span><input type="number" min="0" name="paginas"></label>
@@ -287,7 +291,7 @@
       titulo: 'Registrar videoaula',
       corpo: `<label class="campo"><span>Curso</span><select name="curso"><option value="">Aula avulsa (YouTube, palestra…)</option>${cursos.map(c => `<option value="${c.id}"${c.id === cursoId ? ' selected' : ''}>${esc(c.dados.nome)}</option>`).join('')}</select></label>
         <label class="campo"><span>Aula</span><input type="text" name="titulo" placeholder="ex.: Terceirização após o Tema 725"></label>
-        <div class="lado"><label class="campo"><span>Tema</span><select name="tema"><option value="direito">Direito do Trabalho</option><option value="ingles">Inglês</option><option value="outro">Outro</option></select></label>
+        <div class="lado"><label class="campo"><span>Tema</span><select name="tema"><option value="direito">Direito do Trabalho</option><option value="processo">Pós · Processo Civil</option><option value="ingles">Inglês</option><option value="outro">Outro</option></select></label>
           <label class="campo"><span>Minutos (opcional)</span><input type="number" min="0" name="minutos"></label></div>
         <label class="campo"><span>Data</span><input type="date" name="data" value="${D.hoje()}"></label>`,
       rodape: `<button class="btn" type="button" data-fechar>Cancelar</button><button class="btn primario" value="ok">Registrar</button>`,
@@ -295,7 +299,7 @@
       aoEnviar: async f => {
         const c = cursos.find(x => x.id === f.elements.curso.value), tema = f.elements.tema.value, min = Number(f.elements.minutos.value) || 0, data = f.elements.data.value;
         await P.registrar('aula', data, { curso_id: c ? c.id : null, titulo: f.elements.titulo.value, tema });
-        if (min) await P.registrar('estudo', data, { trilha: tema === 'ingles' ? 'ingles' : tema === 'direito' ? 'direito' : 'curso', minutos: min, titulo: f.elements.titulo.value });
+        if (min) await P.registrar('estudo', data, { trilha: ['ingles', 'direito', 'processo'].includes(tema) ? tema : 'curso', minutos: min, titulo: f.elements.titulo.value });
         if (c) await P.salvarItem('curso', { ...c.dados, aulas_feitas: (c.dados.aulas_feitas || 0) + 1 }, c.id);
         P.toast('Videoaula registrada.');
       }
@@ -310,7 +314,7 @@
       titulo: novo ? 'Novo curso' : 'Curso',
       corpo: `<label class="campo"><span>Curso</span><input type="text" name="nome" required value="${esc(d.nome)}"></label>
         <div class="lado"><label class="campo"><span>Plataforma</span><input type="text" name="plataforma" value="${esc(d.plataforma || '')}" placeholder="ex.: ESA OAB, Udemy, Mairo Vergara"></label>
-          <label class="campo"><span>Tema</span><select name="tema"><option value="direito"${d.tema === 'direito' ? ' selected' : ''}>Direito do Trabalho</option><option value="ingles"${d.tema === 'ingles' ? ' selected' : ''}>Inglês</option><option value="outro"${d.tema === 'outro' ? ' selected' : ''}>Outro</option></select></label></div>
+          <label class="campo"><span>Tema</span><select name="tema"><option value="direito"${d.tema === 'direito' ? ' selected' : ''}>Direito do Trabalho</option><option value="processo"${d.tema === 'processo' ? ' selected' : ''}>Pós · Processo Civil</option><option value="ingles"${d.tema === 'ingles' ? ' selected' : ''}>Inglês</option><option value="outro"${d.tema === 'outro' ? ' selected' : ''}>Outro</option></select></label></div>
         <div class="lado"><label class="campo"><span>Aulas (feitas / total)</span><div style="display:flex;gap:8px"><input type="number" min="0" name="aulas_feitas" value="${d.aulas_feitas || 0}"><input type="number" min="0" name="aulas_total" value="${d.aulas_total || ''}" placeholder="total"></div></label>
           <label class="campo"><span>Módulos (feitos / total)</span><div style="display:flex;gap:8px"><input type="number" min="0" name="modulos_feitos" value="${d.modulos_feitos || 0}"><input type="number" min="0" name="modulos_total" value="${d.modulos_total || ''}" placeholder="total"></div></label></div>
         <div class="lado"><label class="campo"><span>Situação</span><select name="status">${P.opcoes(['Quero fazer', 'Em andamento', 'Pausado', 'Concluído'], d.status)}</select></label>
@@ -413,8 +417,10 @@
   // ------------------------------------------------------------------
   let aba = 'hoje';
   function vEstudos() {
-    const abas = [['hoje', 'Hoje'], ['ingles', 'Inglês'], ['cursos', 'Cursos'], ['leitura', 'Leitura'], ['plano', 'Plano']];
-    const corpo = { hoje: abaHoje, ingles: abaIngles, cursos: abaCursos, leitura: abaLeitura, plano: abaPlano }[aba]();
+    const extras = P.abasEstudos;
+    const abas = [['hoje', 'Hoje'], ['ingles', 'Inglês'], ...extras.map(([v, r]) => [v, r]), ['cursos', 'Cursos'], ['leitura', 'Leitura'], ['plano', 'Plano']];
+    const fn = { hoje: abaHoje, ingles: abaIngles, cursos: abaCursos, leitura: abaLeitura, plano: abaPlano, ...Object.fromEntries(extras.map(([v, , f]) => [v, f])) }[aba] || abaHoje;
+    const corpo = fn();
     return P.topo('Estudos', `Hoje: ${fmtMin(P.minutosEstudo(null, D.hoje(), D.hoje()))} de estudo registrados`,
       `<button class="btn" data-acao="estudo-manual">Registrar sem cronômetro</button><button class="btn primario" data-acao="foco-novo">${IC.foco} Começar foco</button>`) +
       `<div class="seg abas" role="group" aria-label="Seções de estudos">${abas.map(([v, r]) => `<button type="button" data-acao="estudos-aba" data-aba="${v}" aria-pressed="${aba === v}">${r}</button>`).join('')}</div>` + corpo;
@@ -499,29 +505,123 @@
       ${cs.length ? `<div class="colunas">${[...cs].sort((a, b) => (ord[a.dados.status] ?? 9) - (ord[b.dados.status] ?? 9)).map(c => {
         const d = c.dados, pa = d.aulas_total ? Math.round(100 * (d.aulas_feitas || 0) / d.aulas_total) : null, pm = d.modulos_total ? Math.round(100 * (d.modulos_feitos || 0) / d.modulos_total) : null;
         return `<section class="cartao"><h2>${esc(d.nome)} <span class="dir"><button class="btn pequeno" data-acao="curso-editar" data-id="${c.id}">Editar</button></span></h2>
-          <div class="meta vazio" style="padding:0 0 8px;font-size:.85rem">${esc(d.plataforma || '')}${d.plataforma ? ' · ' : ''}${d.tema === 'direito' ? 'Direito do Trabalho' : d.tema === 'ingles' ? 'Inglês' : 'Outro'} · <span class="pilula ${d.status === 'Concluído' ? 'ok' : ''}">${esc(d.status)}</span></div>
+          <div class="meta vazio" style="padding:0 0 8px;font-size:.85rem">${esc(d.plataforma || '')}${d.plataforma ? ' · ' : ''}${{ direito: 'Direito do Trabalho', ingles: 'Inglês', processo: 'Pós · Processo Civil' }[d.tema] || 'Outro'} · <span class="pilula ${d.status === 'Concluído' ? 'ok' : ''}">${esc(d.status)}</span></div>
           <div class="bloco" style="border:0;padding:4px 0"><span style="width:70px;font-size:.85rem;color:var(--mute)">Aulas</span><div class="barra"><i style="width:${pa ?? 0}%"></i></div><span class="num" style="font-size:.85rem">${d.aulas_feitas || 0}${d.aulas_total ? '/' + d.aulas_total : ''}</span></div>
           <div class="bloco" style="border:0;padding:4px 0"><span style="width:70px;font-size:.85rem;color:var(--mute)">Módulos</span><div class="barra" style="--c:var(--verde)"><i style="width:${pm ?? 0}%"></i></div><span class="num" style="font-size:.85rem">${d.modulos_feitos || 0}${d.modulos_total ? '/' + d.modulos_total : ''}</span></div>
           ${d.status !== 'Concluído' ? `<div class="acoes" style="margin-top:8px"><button class="btn pequeno primario" data-acao="aula-curso" data-id="${c.id}">+1 aula</button><button class="btn pequeno" data-acao="modulo-concluir" data-id="${c.id}">Concluí um módulo</button>${d.link ? `<a class="btn pequeno" href="${esc(d.link)}" target="_blank" rel="noopener">Abrir</a>` : ''}</div>` : ''}
         </section>`; }).join('')}</div>` : '<p class="vazio">Cadastre os cursos on-line que você está fazendo para acompanhar aulas e módulos.</p>'}`;
   }
 
+  // ------------------------------------------------------------------
+  // leitura noturna (literatura): livros próprios, fora da bibliografia
+  // ------------------------------------------------------------------
+  const ST_LIT = ['Quero ler', 'Lendo', 'Lido', 'Abandonei'];
+  const ehLit = r => r.dados && r.dados.tipo === 'literatura';
+  P.ehLiteratura = ehLit;
+  P.paginasEstudo = (de, ate) => P.registros('leitura', r => !ehLit(r) && r.data >= de && r.data <= ate).reduce((a, r) => a + (Number(r.dados.paginas) || 0), 0);
+  P.paginasLiteratura = (de, ate) => P.registros('leitura', r => ehLit(r) && r.data >= de && r.data <= ate).reduce((a, r) => a + (Number(r.dados.paginas) || 0), 0);
+  const livrosLit = () => P.itens('literatura');
+
+  function editarLivroLit(l) {
+    const novo = !l; l = l || { dados: { titulo: '', autor: '', status: 'Lendo', pagina_atual: 0, formato: 'Livro físico', inicio: D.hoje() } };
+    const d = l.dados;
+    P.dialogo({
+      titulo: novo ? 'Livro de literatura' : d.titulo,
+      corpo: `<p class="vazio" style="padding:0;font-size:.85rem">Para a leitura noturna. Fica separado da bibliografia dos estudos.</p>
+        <div class="lado"><label class="campo"><span>Título</span><input type="text" name="titulo" required value="${esc(d.titulo)}"></label>
+          <label class="campo"><span>Autor(a)</span><input type="text" name="autor" value="${esc(d.autor || '')}"></label></div>
+        <div class="tres"><label class="campo"><span>Situação</span><select name="status">${P.opcoes(ST_LIT, d.status)}</select></label>
+          <label class="campo"><span>Formato</span><select name="formato">${P.opcoes(['Livro físico', 'E-book (Kindle)', 'Audiolivro'], d.formato)}</select></label>
+          <label class="campo"><span>Gênero (opcional)</span><input type="text" name="genero" value="${esc(d.genero || '')}" placeholder="romance, contos…"></label></div>
+        <div class="tres"><label class="campo"><span>Página atual</span><input type="number" min="0" name="pagina_atual" value="${d.pagina_atual || 0}"></label>
+          <label class="campo"><span>Total de páginas</span><input type="number" min="0" name="total_paginas" value="${d.total_paginas || ''}"></label>
+          <label class="campo"><span>Nota (1 a 5)</span><select name="nota"><option value="">–</option>${[1, 2, 3, 4, 5].map(n => `<option${Number(d.nota) === n ? ' selected' : ''}>${n}</option>`).join('')}</select></label></div>
+        <div class="lado"><label class="campo"><span>Comecei em</span><input type="date" name="inicio" value="${esc(d.inicio || '')}"></label>
+          <label class="campo"><span>Terminei em</span><input type="date" name="fim" value="${esc(d.fim || '')}"></label></div>
+        <label class="campo"><span>Impressões, trechos, quem indicou</span><textarea name="notas" rows="3">${esc(d.notas || '')}</textarea></label>`,
+      rodape: `<div class="esq">${novo ? '' : '<button class="btn perigo" type="button" data-x="apagar">Excluir</button>'}</div><button class="btn" type="button" data-fechar>Cancelar</button><button class="btn primario" value="ok">Salvar</button>`,
+      aoAbrir: f => { const x = f.querySelector('[data-x=apagar]'); if (x) x.onclick = async () => { if (await P.confirmar('Excluir este livro? As páginas já registradas continuam contando.', 'Excluir')) P.apagar('itens', l.id); }; },
+      aoEnviar: async f => {
+        const g = n => f.elements[n].value, num = n => g(n) === '' ? null : Number(g(n));
+        const dados = { ...d, titulo: g('titulo').trim(), autor: g('autor').trim(), status: g('status'), formato: g('formato'), genero: g('genero').trim(),
+          pagina_atual: num('pagina_atual') || 0, total_paginas: num('total_paginas'), nota: num('nota'), inicio: g('inicio') || null, fim: g('fim') || null, notas: g('notas') };
+        if (dados.status === 'Lido' && !dados.fim) dados.fim = D.hoje();
+        if (dados.status === 'Lendo' && !dados.inicio) dados.inicio = D.hoje();
+        await P.salvarItem('literatura', dados, novo ? null : l.id);
+        P.toast(novo ? 'Livro adicionado à leitura noturna.' : 'Livro salvo.');
+      }
+    });
+  }
+
+  function registrarLiteratura(livroId) {
+    const lendo = livrosLit().filter(l => l.dados.status === 'Lendo').concat(livrosLit().filter(l => l.dados.status === 'Quero ler'));
+    if (!lendo.length) { P.toast('Cadastre o livro que você está lendo à noite.'); return editarLivroLit(null); }
+    const sel = livroId || lendo[0].id;
+    P.dialogo({
+      titulo: 'Leitura noturna',
+      corpo: `<label class="campo"><span>Livro</span><select name="livro">${lendo.map(l => `<option value="${l.id}"${l.id === sel ? ' selected' : ''}>${l.dados.status === 'Lendo' ? '● ' : ''}${esc(l.dados.titulo)}${l.dados.autor ? ' · ' + esc(l.dados.autor) : ''}</option>`).join('')}</select></label>
+        <div class="tres"><label class="campo"><span>Parei na página</span><input type="number" min="0" name="ate"></label>
+          <label class="campo"><span>ou páginas lidas</span><input type="number" min="0" name="paginas"></label>
+          <label class="campo"><span>Minutos (opcional)</span><input type="number" min="0" name="minutos"></label></div>
+        <label class="campo"><span>Data</span><input type="date" name="data" value="${D.hoje()}"></label>
+        <p class="vazio" id="info-lit" style="padding:0;font-size:.85rem"></p>
+        <button type="button" class="btn pequeno" data-x="novo">${IC.mais} Outro livro</button>`,
+      rodape: `<button class="btn" type="button" data-fechar>Cancelar</button><button class="btn primario" value="ok">Registrar</button>`,
+      aoAbrir: f => {
+        const upd = () => { const l = livrosLit().find(x => x.id === f.elements.livro.value); $('#info-lit', f).textContent = l ? `Página atual: ${l.dados.pagina_atual || 0}${l.dados.total_paginas ? ' de ' + l.dados.total_paginas : ''}.` : ''; };
+        f.elements.livro.onchange = upd; upd();
+        f.querySelector('[data-x=novo]').onclick = () => { $('#dlg').close(); setTimeout(() => editarLivroLit(null), 60); };
+      },
+      aoEnviar: async f => {
+        const l = livrosLit().find(x => x.id === f.elements.livro.value); if (!l) throw new Error('Escolha o livro.');
+        const ate = Number(f.elements.ate.value) || 0; let pags = Number(f.elements.paginas.value) || 0;
+        if (!pags && ate) pags = Math.max(0, ate - (l.dados.pagina_atual || 0));
+        if (!pags) throw new Error('Informe a página em que parou ou quantas páginas leu.');
+        await P.registrar('leitura', f.elements.data.value, { tipo: 'literatura', livro_id: l.id, paginas: pags, minutos: Number(f.elements.minutos.value) || null });
+        const nova = ate || (l.dados.pagina_atual || 0) + pags;
+        const dados = { ...l.dados, pagina_atual: nova };
+        if (dados.status === 'Quero ler') { dados.status = 'Lendo'; dados.inicio = dados.inicio || f.elements.data.value; }
+        const acabou = dados.total_paginas && nova >= dados.total_paginas && dados.status !== 'Lido';
+        if (acabou) { dados.status = 'Lido'; dados.fim = f.elements.data.value; }
+        await P.salvarItem('literatura', dados, l.id);
+        if (acabou) P.toast(`Terminou ${dados.titulo}. Quer dar uma nota?`, { acao: 'Avaliar', fn: () => editarLivroLit(livrosLit().find(x => x.id === l.id)), duracao: 9000 });
+        else P.toast(`${pags} páginas de ${dados.titulo}.`);
+      }
+    });
+  }
+  P.registrarLiteratura = registrarLiteratura;
+
   function abaLeitura() {
     const lendo = S.bibliografia.filter(o => o.status === 'Lendo');
     const ultimos = [...Array(14)].map((_, i) => D.iso(D.soma(new Date(), i - 13)));
-    const pags = ultimos.map(d => P.registros('leitura', r => r.data === d).reduce((a, r) => a + (r.dados.paginas || 0), 0));
-    const max = Math.max(20, ...pags);
-    const graf = `<svg class="graf" viewBox="0 0 420 140" role="img" aria-label="Páginas lidas nos últimos 14 dias">
-      <line x1="0" x2="420" y1="${120 - 100 * 20 / max}" y2="${120 - 100 * 20 / max}" stroke="var(--btnb)" stroke-dasharray="4 4" stroke-width="1"/>
-      ${pags.map((p, i) => `<rect x="${i * 30 + 6}" y="${120 - 100 * p / max}" width="18" height="${Math.max(1, 100 * p / max)}" rx="5" fill="${p >= 20 ? '#FDAB3D' : 'color-mix(in srgb,#FDAB3D 45%,transparent)'}"><title>${D.curta(ultimos[i])}: ${p} páginas</title></rect>
+    const est = ultimos.map(d => P.paginasEstudo(d, d)), lit = ultimos.map(d => P.paginasLiteratura(d, d));
+    const max = Math.max(20, ...est.map((p, i) => p + lit[i]));
+    const h = p => 100 * p / max;
+    const graf = `<svg class="graf" viewBox="0 0 420 140" role="img" aria-label="Páginas lidas nos últimos 14 dias, estudos e literatura">
+      <line x1="0" x2="420" y1="${120 - h(20)}" y2="${120 - h(20)}" stroke="var(--btnb)" stroke-dasharray="4 4" stroke-width="1"/>
+      ${est.map((p, i) => `<rect x="${i * 30 + 6}" y="${120 - h(p)}" width="18" height="${Math.max(p ? 1 : 0, h(p))}" rx="4" fill="${p >= 20 ? '#FDAB3D' : 'color-mix(in srgb,#FDAB3D 50%,transparent)'}"><title>${D.curta(ultimos[i])}: ${p} páginas de estudo</title></rect>
+        ${lit[i] ? `<rect x="${i * 30 + 6}" y="${120 - h(p) - h(lit[i]) - (p ? 2 : 0)}" width="18" height="${Math.max(1, h(lit[i]))}" rx="4" fill="#6C3FD1"><title>${D.curta(ultimos[i])}: ${lit[i]} páginas de literatura</title></rect>` : ''}
         <text x="${i * 30 + 15}" y="136" text-anchor="middle">${D.data(ultimos[i]).getDate()}</text>`).join('')}</svg>`;
+    const ls = livrosLit(), lendoLit = ls.filter(l => l.dados.status === 'Lendo'), fila = ls.filter(l => l.dados.status === 'Quero ler');
+    const ano = D.hoje().slice(0, 4), lidosAno = ls.filter(l => l.dados.status === 'Lido' && (l.dados.fim || '').startsWith(ano)).sort((a, b) => (b.dados.fim || '').localeCompare(a.dados.fim || ''));
+    const ini7 = D.iso(D.soma(new Date(), -6)), hoje = D.hoje();
+    const linhaLit = l => { const dd = l.dados, pc = dd.total_paginas ? Math.round(100 * (dd.pagina_atual || 0) / dd.total_paginas) : 0;
+      return `<div class="item" data-acao="lit-registrar" data-id="${l.id}"><div class="corpo"><div class="titulo">${esc(dd.titulo)}${dd.autor ? ` <span class="vazio" style="padding:0;font-weight:400">· ${esc(dd.autor)}</span>` : ''}</div>
+        <div class="bloco" style="border:0;padding:6px 0 0"><div class="barra" style="--c:#6C3FD1"><i style="width:${pc}%"></i></div><span class="num" style="font-size:.82rem;color:var(--mute)">p. ${dd.pagina_atual || 0}${dd.total_paginas ? ' de ' + dd.total_paginas : ''}</span></div></div>
+        <button class="btn pequeno" type="button" data-acao="lit-editar" data-id="${l.id}">Editar</button></div>`; };
     return `<div class="colunas duas">
-      <section class="cartao"><h2>Lendo agora <span class="dir"><button class="btn pequeno primario" data-acao="leitura-registrar">${IC.livro} Registrar leitura</button></span></h2>
+      <section class="cartao"><h2>Estudos · lendo agora <span class="dir"><button class="btn pequeno primario" data-acao="leitura-registrar">${IC.livro} Registrar</button></span></h2>
+        <p class="vazio" style="padding:0 0 6px;font-size:.85rem">Obras da bibliografia. Contam para a meta de 20 páginas por dia e para o livro fichado do mês.</p>
         ${lendo.length ? `<div class="lista">${lendo.map(o => { const pc = o.total_paginas ? Math.round(100 * (o.pagina_atual || 0) / o.total_paginas) : 0;
           return `<div class="item" data-acao="leitura-obra" data-id="${o.id}"><div class="corpo"><div class="titulo">${esc(titObra(o))}</div>
             <div class="bloco" style="border:0;padding:6px 0 0"><div class="barra" style="--c:#FDAB3D"><i style="width:${pc}%"></i></div><span class="num" style="font-size:.82rem;color:var(--mute)">p. ${o.pagina_atual || 0}${o.total_paginas ? ' de ' + o.total_paginas : ''}</span></div></div></div>`; }).join('')}</div>`
-          : '<p class="vazio">Nenhum livro com a situação “Lendo”. Ao registrar a leitura de uma obra da bibliografia, ela passa para “Lendo”.</p>'}</section>
-      <section class="cartao"><h2>Páginas nos últimos 14 dias</h2>${graf}<div class="legenda"><span>Linha tracejada: meta de 20 páginas por dia</span></div></section>
+          : '<p class="vazio">Nenhuma obra com a situação “Lendo”. Ao registrar a leitura de uma obra da bibliografia, ela passa para “Lendo”.</p>'}</section>
+      <section class="cartao lit"><h2>Leitura noturna · literatura <span class="dir"><button class="btn pequeno" data-acao="lit-novo">${IC.mais} Livro</button><button class="btn pequeno primario" data-acao="lit-registrar">${IC.livro} Registrar</button></span></h2>
+        <p class="vazio" style="padding:0 0 6px;font-size:.85rem">Livros só seus, fora da bibliografia. ${P.paginasLiteratura(ini7, hoje)} páginas nos últimos 7 dias · ${lidosAno.length} lido(s) em ${ano}.</p>
+        ${lendoLit.length ? `<div class="lista">${lendoLit.map(linhaLit).join('')}</div>` : '<p class="vazio">Cadastre o romance (ou o que for) que está na cabeceira.</p>'}
+        ${fila.length ? `<h3 style="font-size:.85rem;color:var(--mute);margin:12px 0 4px">Na fila</h3><div class="chips">${fila.map(l => `<button class="chip" data-acao="lit-editar" data-id="${l.id}">${esc(l.dados.titulo)}</button>`).join('')}</div>` : ''}
+        ${lidosAno.length ? `<h3 style="font-size:.85rem;color:var(--mute);margin:12px 0 4px">Lidos em ${ano}</h3><div class="lista">${lidosAno.map(l => `<div class="item" data-acao="lit-editar" data-id="${l.id}"><div class="corpo"><div class="titulo">${esc(l.dados.titulo)}</div><div class="meta">${l.dados.autor ? esc(l.dados.autor) + ' · ' : ''}terminado em ${D.curta(l.dados.fim)}${l.dados.nota ? ' · ' + '★'.repeat(l.dados.nota) : ''}</div></div></div>`).join('')}</div>` : ''}</section>
+      <section class="cartao"><h2>Páginas nos últimos 14 dias</h2>${graf}<div class="legenda"><span><span class="ponto" style="--c:#FDAB3D"></span> Estudos</span><span><span class="ponto" style="--c:#6C3FD1"></span> Literatura</span><span>Linha tracejada: 20 páginas</span></div></section>
     </div>`;
   }
 
@@ -545,6 +645,16 @@
       <div class="acoes" style="margin-top:8px"><button class="btn primario" data-acao="foco-novo">${IC.foco} Começar foco</button><button class="btn" data-ir="estudos">Ver estudos</button></div></section>`;
   });
 
+  // à noite, a tela Hoje lembra do livro de cabeceira
+  P.ganchos.hojeCartoes.push(() => {
+    const l = livrosLit().filter(x => x.dados.status === 'Lendo')[0];
+    if (!l || new Date().getHours() < 19) return '';
+    const hoje = P.paginasLiteratura(D.hoje(), D.hoje());
+    return `<section class="cartao"><h2>${IC.livro.replace('<svg', '<svg style="width:20px;height:20px;color:#6C3FD1"')} Leitura noturna ${hoje ? `<span class="n">${hoje} p. hoje</span>` : ''}</h2>
+      <p style="margin:0 0 8px"><b>${esc(l.dados.titulo)}</b>${l.dados.autor ? ' · ' + esc(l.dados.autor) : ''} · p. ${l.dados.pagina_atual || 0}${l.dados.total_paginas ? ' de ' + l.dados.total_paginas : ''}</p>
+      <div class="acoes"><button class="btn primario" data-acao="lit-registrar" data-id="${l.id}">Registrar páginas</button></div></section>`;
+  });
+
   P.ganchos.ajustes.push(() => {
     const c = focoCfg();
     return `<section class="cartao"><h2>Pomodoro</h2><div class="lado">
@@ -558,7 +668,8 @@
 
   P.ganchos.adicionar.push(
     { r: 'Foco (pomodoro)', i: IC.foco, fn: () => folhaFoco() },
-    { r: 'Páginas lidas', i: IC.livro, fn: () => registrarLeitura() },
+    { r: 'Páginas (estudos)', i: IC.livro, fn: () => registrarLeitura() },
+    { r: 'Leitura noturna', i: IC.livro, fn: () => registrarLiteratura() },
     { r: 'Videoaula', i: IC.video, fn: () => registrarAula() },
     { r: 'Frase em inglês', i: IC.palavra, fn: () => editarPalavra(null) },
     { r: 'Estudo sem cronômetro', i: IC.estudos, fn: () => registrarEstudoManual() }
@@ -572,6 +683,9 @@
     'estudo-manual': () => registrarEstudoManual(),
     'leitura-registrar': () => registrarLeitura(),
     'leitura-obra': d => registrarLeitura(d.id),
+    'lit-registrar': d => registrarLiteratura(d.id),
+    'lit-novo': () => editarLivroLit(null),
+    'lit-editar': d => editarLivroLit(livrosLit().find(x => x.id === d.id)),
     'aula-registrar': () => registrarAula(),
     'aula-curso': d => registrarAula(d.id),
     'curso-novo': () => editarCurso(null),

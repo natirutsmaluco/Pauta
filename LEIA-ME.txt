@@ -1,6 +1,42 @@
-PAUTA (v2.1)
+PAUTA (v2.2)
 Metas, tarefas, estudos, treinos, alimentação, carreira, bibliografia e edital
 do mestrado. Os dados ficam on-line, então o celular e o computador veem a mesma coisa.
+
+NOVO NA 2.2
+- Hobbies ganhou uma seção própria no menu (no celular, em "Mais"):
+  - cadastre cada hobby com categoria, onde, custo e um link;
+  - a cada vez que praticar, registre a experiência: nota de 1 a 5 estrelas,
+    se quer repetir (sim, talvez, não), tempo, gasto, com quem, o que gostou
+    e o que não gostou, e uma avaliação detalhada opcional;
+  - "Agendar" cria a próxima vez na Agenda (cronograma "Hobbies");
+  - "Sortear um" escolhe uma ideia da fila para a meta do mês;
+  - a primeira experiência de um hobby cumpre a meta mensal "Experimentar um
+    hobby novo". Depois de três vezes seguidas querendo repetir, o app
+    pergunta se virou hábito.
+- Estudos > Processo Civil: a pós em Direito Processual Civil Estratégico da
+  PUC-SP Digital (18 módulos, um por mês, 360 h):
+  - escolha o mês do 1º módulo e o app monta o cronograma inteiro;
+  - prazos de cada módulo e das 5 etapas da peça ou do artigo na Agenda
+    (cronograma "Pós Processo Civil");
+  - blocos no plano semanal (trilha "Processo Civil", cerca de 20 h por mês);
+  - meta de 2027 com os módulos que caem no ano, que se atualiza sozinha;
+  - cada módulo concluído conta para a meta mensal de módulo on-line;
+  - a peça ou o artigo entra em Carreira > Produção.
+- Estudos > Leitura agora separa as leituras de estudo da leitura noturna de
+  literatura. Os livros de literatura têm lista própria, fora da
+  bibliografia, e as páginas deles não entram na meta de 20 páginas de
+  estudo. Depois das 19h, a tela Hoje mostra o livro de cabeceira.
+- OneNote: o app mostra em Ajustes > OneNote o endereço de retorno exato a
+  cadastrar no Azure, guarda o último erro com o código da Microsoft e tem o
+  botão "Testar conexão".
+- A cópia de segurança (.json) passa a levar também metas, hobbies, livros,
+  cursos e registros.
+
+ATUALIZAR DA 2.1 PARA A 2.2
+- No GitHub, envie todos os arquivos de novo, MENOS o config.js. São dois
+  arquivos novos: hobbies.js e processo.js.
+- Não precisa rodar nada no Supabase.
+- Se o app instalado continuar igual, feche-o e abra de novo.
 
 NOVO NA 2.1
 - Visual novo, colorido e no estilo de quadro de tarefas:
@@ -130,12 +166,12 @@ ARQUIVOS (pasta única, sem subpastas, como o Ex Libris)
 PASSO 1. PUBLICAR NO GITHUB PAGES (uns 5 minutos)
 ======================================================================
 1. Em github.com (conta natirutsmaluco), clique em "New repository".
-   Nome: pauta. Pode ser Public (o código fica público, os seus dados não).
+   Nome: Pauta (o endereço do site repete o nome com as mesmas maiúsculas). Pode ser Public (o código fica público, os seus dados não).
 2. "uploading an existing file": arraste todos os arquivos desta pasta e
    clique em "Commit changes".
 3. Settings > Pages > Source: "Deploy from a branch" > Branch: main / (root) > Save.
 4. Em um ou dois minutos o app estará em:
-      https://natirutsmaluco.github.io/pauta/
+      https://natirutsmaluco.github.io/Pauta/
    Guarde esse endereço: ele é usado nos passos 2 e 3.
 
 ======================================================================
@@ -157,7 +193,7 @@ PASSO 2. CRIAR O BANCO NO SUPABASE (uns 10 minutos, gratuito)
    (Mesmo sem isso, cada pessoa só enxerga os próprios dados.)
 6. Endereço do site:
    Authentication > URL Configuration > Site URL:
-   https://natirutsmaluco.github.io/pauta/
+   https://natirutsmaluco.github.io/Pauta/
 7. Pegue as duas chaves em Project Settings > API Keys (ou no botão "Connect"):
    - Project URL (algo como https://abcdefgh.supabase.co).
    - Publishable key (começa com sb_publishable_). Em projetos mais antigos
@@ -178,8 +214,9 @@ no seu OneNote. É parecido com o ID do Google que você fez para o backup do Ex
    - Supported account types: "Accounts in any organizational directory and
      personal Microsoft accounts" (a opção que inclui contas pessoais).
    - Redirect URI: em "Select a platform", escolha "Single-page application (SPA)".
-     NÃO escolha "Web". O endereço é este, com a barra no final:
-        https://natirutsmaluco.github.io/pauta/
+     NÃO escolha "Web". O endereço é este, com o P maiúsculo e a barra no final
+     (o mesmo que aparece em Ajustes > OneNote):
+        https://natirutsmaluco.github.io/Pauta/
    - Clique em "Register".
 3. Na página do app, copie o "Application (client) ID".
 4. Em "API permissions" > "Add a permission" > "Microsoft Graph" >
@@ -251,8 +288,13 @@ SE ALGO DER ERRADO
 - OneNote: "plataforma Single-page application": no Azure, o endereço de
   retorno foi cadastrado como "Web". Apague e cadastre em "Single-page
   application" (passo 3.2).
-- OneNote: "endereço de retorno não confere": o endereço precisa ser idêntico,
-  com https e com a barra no final.
+- OneNote: "endereço de retorno não confere" (AADSTS50011): o endereço precisa
+  ser idêntico, com https, com a barra no final e com as mesmas maiúsculas do
+  nome do repositório (/Pauta/ não é /pauta/). Copie de Ajustes > OneNote.
+- OneNote: "não aceita contas pessoais": no Azure, o tipo de conta do app
+  precisa incluir "personal Microsoft accounts".
+- OneNote: depois de qualquer mudança no Azure, use Desconectar e Conectar de
+  novo em Ajustes > OneNote, e depois "Testar conexão".
 
 SAÚDE
 - A meta de calorias é uma estimativa (fórmula de Mifflin-St Jeor) e nunca fica

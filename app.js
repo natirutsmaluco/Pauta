@@ -6,7 +6,7 @@
   const { D, esc } = U;
   const $ = (s, r = document) => r.querySelector(s);
   const $$ = (s, r = document) => [...r.querySelectorAll(s)];
-  const VERSAO = '1.0.0';
+  const VERSAO = '2.2';
 
   const STATUS = ['A fazer', 'Em andamento', 'Feito', 'Adiado'];
   const STATUS_BIB = ['A ler', 'Lendo', 'Lido', 'Fichado'];
@@ -39,13 +39,15 @@
     livro: svg('<path d="M3 5.5A2.5 2.5 0 0 1 5.5 3H11v17H5.5A2.5 2.5 0 0 0 3 22.5Z"/><path d="M21 5.5A2.5 2.5 0 0 0 18.5 3H13v17h5.5A2.5 2.5 0 0 1 21 22.5Z"/>'),
     video: svg('<rect x="3" y="5" width="14" height="14" rx="2.5"/><path d="M17 10l4-2.5v9L17 14"/>'),
     envio: svg('<path d="M22 2 11 13"/><path d="M22 2 15 22l-4-9-9-4Z"/>'),
-    palavra: svg('<path d="M4 7V5h16v2M9 19h6M12 5v14"/>')
+    palavra: svg('<path d="M4 7V5h16v2M9 19h6M12 5v14"/>'),
+    hobbies: svg('<path d="M12 3a9 9 0 1 0 0 18c1.1 0 2-.9 2-2 0-.5-.2-1-.5-1.3-.3-.4-.5-.8-.5-1.3 0-1.1.9-2 2-2h2.4A4.6 4.6 0 0 0 21 9.8C21 6 17 3 12 3z"/><circle cx="7.5" cy="11" r="1"/><circle cx="10" cy="7.5" r="1"/><circle cx="15" cy="7.5" r="1"/>'),
+    copiar: svg('<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/>')
   };
   // [id, rótulo, aparece na barra do celular]
-  const COR_VISTA = { progresso: '#8E1B3A', hoje: '#FDAB3D', metas: '#00C875', calendario: '#579BFC', pendencias: '#A25DDC', estudos: '#6161FF', corpo: '#E2445C', carreira: '#00A9A5', bibliografia: '#FF158A', edital: '#0086C0', ajustes: '#676879' };
+  const COR_VISTA = { progresso: '#8E1B3A', hoje: '#FDAB3D', metas: '#00C875', calendario: '#579BFC', pendencias: '#A25DDC', estudos: '#6161FF', corpo: '#E2445C', carreira: '#00A9A5', hobbies: '#FF7A00', bibliografia: '#FF158A', edital: '#0086C0', ajustes: '#676879' };
   const VISTAS = [
     ['hoje', 'Hoje', true], ['progresso', 'Progresso', false], ['metas', 'Metas', false], ['calendario', 'Agenda', true], ['pendencias', 'Pendências', false],
-    ['estudos', 'Estudos', true], ['corpo', 'Corpo', false], ['carreira', 'Carreira', false],
+    ['estudos', 'Estudos', true], ['corpo', 'Corpo', false], ['carreira', 'Carreira', false], ['hobbies', 'Hobbies', false],
     ['bibliografia', 'Bibliografia', false], ['edital', 'Edital', false], ['ajustes', 'Ajustes', false]
   ];
 
@@ -531,9 +533,13 @@
         ${!OneNote.configurado() ? `<p class="vazio">Integração desligada. Para ligar, registre o app na Microsoft e preencha o <b>microsoftClientId</b> no config.js (passo 4 do LEIA-ME.txt).</p>`
           : OneNote.conectado() ? `<p><span class="pilula ok">Conectado</span></p>
             <p>Fichamentos vão para: <b>${on.secaoId ? esc((on.cadernoNome || '') + ' › ' + (on.secaoNome || '')) : 'seção ainda não escolhida'}</b></p>
-            <div class="acoes"><button class="btn" data-acao="escolher-secao">Escolher caderno e seção</button><button class="btn perigo" data-acao="desconectar-onenote">Desconectar</button></div>`
+            <div class="acoes"><button class="btn" data-acao="escolher-secao">Escolher caderno e seção</button><button class="btn" data-acao="testar-onenote">Testar conexão</button><button class="btn perigo" data-acao="desconectar-onenote">Desconectar</button></div>`
           : `<p>Conecte sua conta Microsoft para criar a página de fichamento de cada obra direto no seu caderno.</p><button class="btn primario" data-acao="conectar-onenote">Conectar ao OneNote</button>`}
-        ${OneNote.configurado() ? `<label class="campo" style="margin-top:12px"><span>Tópicos do modelo de fichamento (um por linha)</span>
+        ${OneNote.configurado() ? `<div class="aviso-box" style="margin-top:12px;font-size:.88rem"><b>Endereço de retorno</b> que precisa estar no Azure, em <i>Authentication › Single-page application</i>, idêntico (maiúsculas contam):
+            <div style="display:flex;gap:8px;align-items:center;margin-top:6px;flex-wrap:wrap"><code style="overflow-wrap:anywhere">${esc(OneNote.enderecoRetorno())}</code><button class="btn pequeno" type="button" data-acao="copiar-retorno">${IC.copiar} Copiar</button></div></div>
+          ${(() => { const e = OneNote.ultimoErro(); return e ? `<div class="aviso-box" style="margin-top:10px;font-size:.88rem;border-color:var(--verm)"><b>Último erro (${esc(D.fmt(new Date(e.em), { dateStyle: 'short', timeStyle: 'short' }))}):</b> ${esc(e.msg)}${e.codigo ? `<div class="vazio" style="padding:4px 0 0;font-size:.8rem">Código: ${esc(e.codigo)}</div>` : ''}
+            <div class="acoes" style="margin-top:6px"><button class="btn pequeno" type="button" data-acao="limpar-erro-onenote">Limpar</button></div></div>` : ''; })()}
+          <label class="campo" style="margin-top:12px"><span>Tópicos do modelo de fichamento (um por linha)</span>
           <textarea data-pref="topicos" rows="4">${esc((on.topicos || TOPICOS_PADRAO).join('\n'))}</textarea></label>` : ''}
       </section>
 
@@ -1199,6 +1205,14 @@
       case 'ativar-notif': { const r = await Notification.requestPermission(); render(); if (r === 'granted') avisar('Pauta', 'Notificações ativadas.'); return; }
       case 'conectar-onenote': try { await OneNote.conectar({ tipo: 'ajustes' }); } catch (e) { toast(e.message, 'erro'); } return;
       case 'desconectar-onenote': OneNote.desconectar(); render(); return;
+      case 'copiar-retorno': try { await navigator.clipboard.writeText(OneNote.enderecoRetorno()); toast('Endereço copiado.'); } catch { toast(OneNote.enderecoRetorno(), { duracao: 15000 }); } return;
+      case 'limpar-erro-onenote': OneNote.limparErro(); render(); return;
+      case 'testar-onenote': {
+        toast('Testando a conexão com o OneNote…');
+        try { const t = await OneNote.testar(); toast(`OneNote OK: ${t.conta} · ${t.cadernos} caderno(s).`); }
+        catch (e) { toast('OneNote: ' + e.message, 'erro'); }
+        render(); return;
+      }
       case 'escolher-secao': return escolherSecao();
       case 'area-nova': try { await gravar('areas', { nome: 'Nova área', cor: '#5b7f95', ordem: S.areas.length }); } catch (e) { toast(e.message, 'erro'); } return;
       case 'area-subir': {
@@ -1229,7 +1243,8 @@
         return;
       }
       case 'backup': return baixar(`pauta-copia-${D.hoje()}.json`, JSON.stringify({ app: 'Pauta', versao: VERSAO, exportado_em: new Date().toISOString(),
-        areas: S.areas, tarefas: S.tarefas, eventos: S.eventos, bibliografia: S.bibliografia, editais: S.editais, prefs: S.prefs }, null, 1), 'application/json');
+        areas: S.areas, tarefas: S.tarefas, eventos: S.eventos, bibliografia: S.bibliografia, editais: S.editais, prefs: S.prefs,
+        metas: S.metas, itens: S.itens, registros: S.registros }, null, 1), 'application/json');
       case 'restaurar': return $('#arquivo-oculto').click();
       case 'adicionar': return folhaAdicionar();
       case 'mais': return folhaMais();
