@@ -1,6 +1,30 @@
-PAUTA (v2.2)
+PAUTA (v2.3)
 Metas, tarefas, estudos, treinos, alimentação, carreira, bibliografia e edital
 do mestrado. Os dados ficam on-line, então o celular e o computador veem a mesma coisa.
+
+NOVO NA 2.3
+- Estudos > Pós Legale: a Pós-Social em Advocacia Trabalhista e Gestão de
+  Riscos Cíveis (Faculdade Legale, 360 h, 12 módulos):
+  - você informa o dia em que começa e até quando vai o acesso (09/06/2027),
+    e o app distribui os 12 módulos até 25 dias antes do fim, deixando folga
+    para a prova e o TCC;
+  - cada módulo tem os 4 temas (casuística, teoria da peça I e II e
+    resolvendo a peça), o e-book, os quizzes e a nota. Tocar num tema
+    registra as videoaulas dele;
+  - TCC (artigo de 15 a 25 laudas ou monografia de 30 a 60), com 6 etapas,
+    prazos e o resumo das regras de formatação da Legale;
+  - prazos na Agenda (cronograma "Pós Legale"), meta de 2027 e o TCC em
+    Carreira > Produção.
+- A aba Cursos saiu. As videoaulas agora se registram dentro de cada
+  especialização (no próprio módulo ou pelo botão "+ > Videoaula", que
+  pergunta a pós e o módulo).
+- A meta diária de videoaula passa a se chamar "Videoaula das
+  especializações" e conta as videoaulas da Legale e da PUC-SP.
+- No plano semanal, a trilha "Videoaulas de Direito do Trabalho" virou
+  "Pós Legale", e os blocos de "Curso on-line" passam para ela.
+
+ATUALIZAR DA 2.2 PARA A 2.3
+- Arquivo novo: legale.js. Não precisa rodar nada no Supabase.
 
 NOVO NA 2.2
 - Hobbies ganhou uma seção própria no menu (no celular, em "Mais"):
@@ -115,7 +139,9 @@ O QUE O APP FAZ
   - Inglês pelo curso do Mairo Vergara: as 6 etapas, a dica dos 20 minutos de
     cada etapa, as frases da mineração de sentenças e os testes de nivelamento
     da meta do B1.
-  - Cursos on-line com aulas e módulos, e leitura com páginas e gráfico.
+  - As especializações on-line (Pós Legale e pós em Processo Civil da
+    PUC-SP Digital), com módulos, videoaulas, TCC ou peça final, e leitura
+    com páginas e gráfico.
 - Corpo
   - Treinos: musculação A, B e C às segundas, quartas e sextas, e muay thai às
     terças e quintas. Cada registro guarda séries, repetições e carga, e o app
@@ -156,6 +182,9 @@ ARQUIVOS (pasta única, sem subpastas, como o Ex Libris)
   util.js             datas, agenda (.ics, Google, Outlook) e ABNT
   onenote.js          integração com o OneNote
   semente.js          dados iniciais oferecidos no primeiro acesso
+  hobbies.js          hobbies, experiências e avaliações
+  processo.js         pós em Processo Civil (PUC-SP Digital)
+  legale.js           Pós Legale (Advocacia Trabalhista e Riscos Cíveis)
   config.js           SUAS CHAVES: é o único arquivo que você edita
   jogo.js             XP, níveis, sequência e conquistas
   sw.js               funcionamento como app instalado

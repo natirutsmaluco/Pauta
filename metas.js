@@ -15,7 +15,7 @@
     { periodo: 'dia', ordem: 1, titulo: 'Ir à academia', dados: { fonte: 'treino' } },
     { periodo: 'dia', ordem: 2, titulo: 'Estudar inglês', dados: { fonte: 'estudo:ingles', alvo: 20, minimo: 10, unidade: 'min' } },
     { periodo: 'dia', ordem: 3, titulo: 'Ler 20 páginas', dados: { fonte: 'paginas', alvo: 20, minimo: 10, unidade: 'páginas' } },
-    { periodo: 'dia', ordem: 4, titulo: 'Videoaula de Direito do Trabalho', dados: { fonte: 'aulas', alvo: 1, minimo: 1, unidade: 'aula' } },
+    { periodo: 'dia', ordem: 4, titulo: 'Videoaula das especializações', dados: { fonte: 'aulas', alvo: 1, minimo: 1, unidade: 'aula' } },
     { periodo: 'dia', ordem: 5, titulo: 'Enviar 3 currículos', dados: { fonte: 'curriculos', alvo: 3, minimo: 1, unidade: 'currículos' } },
     { periodo: 'mes', ordem: 1, titulo: 'Ler 1 livro e fichá-lo', dados: { fonte: 'livro-fichado', alvo: 1 } },
     { periodo: 'mes', ordem: 2, titulo: 'Terminar um curso ou módulo on-line', dados: { fonte: 'modulos', alvo: 1 } },
@@ -40,6 +40,12 @@
       m('Currículo jurídico revisado', '2026-12-31'), m('LinkedIn atualizado', '2027-01-15'), m('Lista de 30 empresas-alvo', '2027-01-31'),
       m('10 conversas de networking', '2027-04-30'), m('Primeira entrevista', '2027-05-31'), m('Proposta aceita', '2027-12-31')] } }
   ];
+  // 2.3: as videoaulas passaram a ficar dentro das especializações (Legale e PUC-SP)
+  P.ganchos.aoCarregar.push(async () => {
+    const m = S.metas.find(x => x.dados && x.dados.fonte === 'aulas' && x.titulo === 'Videoaula de Direito do Trabalho');
+    if (m) try { await P.gravar('metas', { titulo: 'Videoaula das especializações' }, m.id); } catch {}
+  });
+
   P.ganchos.semente.push(async () => {
     if (!S.metas.length) await S.db.inserirVarios('metas', METAS_PADRAO.map(x => ({ ...x, ativa: true })));
   });
@@ -80,7 +86,7 @@
       } else if (fonte === 'paginas') {
         valor = soma(P.registros('leitura', r => r.data === chave && !(P.ehLiteratura && P.ehLiteratura(r))), r => r.dados.paginas); texto = `${valor} de ${alvo} páginas`;
       } else if (fonte === 'aulas') {
-        valor = P.registros('aula', r => r.data === chave && (r.dados.tema || 'direito') === 'direito').length; texto = `${valor} de ${alvo} aula${alvo > 1 ? 's' : ''}`;
+        valor = P.registros('aula', r => r.data === chave && ['direito', 'processo'].includes(r.dados.tema || 'direito')).length; texto = `${valor} de ${alvo} aula${alvo > 1 ? 's' : ''}`;
       } else if (fonte === 'curriculos') {
         valor = P.itens('candidatura').filter(c => c.dados.data === chave).length; texto = `${valor} de ${alvo} enviados`;
       } else if (fonte === 'quantidade') {
@@ -173,7 +179,7 @@
   const ACAO_DE = {
     treino: ['Registrar treino', 'treino-registrar'], 'estudo:ingles': ['Foco 20 min', 'foco-ingles'], paginas: ['+ páginas', 'leitura-registrar'],
     aulas: ['+1 aula', 'aula-registrar'], curriculos: ['+ currículo', 'candidatura-nova'], quantidade: ['+ registrar', 'meta-valor'],
-    'livro-fichado': ['Bibliografia', 'ir-bibliografia'], modulos: ['Cursos', 'ir-cursos'], hobbies: ['Hobbies', 'ir-hobbies'], escrita: ['Produção', 'ir-producao'],
+    'livro-fichado': ['Bibliografia', 'ir-bibliografia'], modulos: ['Especializações', 'ir-cursos'], hobbies: ['Hobbies', 'ir-hobbies'], escrita: ['Produção', 'ir-producao'],
     publicacoes: ['Produção', 'ir-producao'], peso: ['Registrar peso', 'peso-registrar'], 'pos-dpc': ['Abrir a pós', 'ir-dpc']
   };
   function linhaMeta(meta, chave, comMarcos) {
@@ -293,7 +299,7 @@
         <div class="corpo"><div class="titulo">${esc(x.titulo)}</div><div class="meta">${x.ativa === false ? '<span class="pilula">pausada</span> ' : ''}${descFonte(x)}</div></div></div>`).join('') || '<p class="vazio">Nenhuma.</p>'}
       </div></section>`).join('');
   }
-  const FONTES = { treino: 'automática: treinos registrados', 'estudo:ingles': 'automática: minutos de inglês', paginas: 'automática: páginas registradas', aulas: 'automática: videoaulas registradas',
+  const FONTES = { treino: 'automática: treinos registrados', 'estudo:ingles': 'automática: minutos de inglês', paginas: 'automática: páginas registradas', aulas: 'automática: videoaulas das especializações',
     curriculos: 'automática: currículos enviados', 'livro-fichado': 'automática: bibliografia', modulos: 'automática: módulos concluídos', hobbies: 'automática: hobbies testados',
     escrita: 'automática: produção acadêmica', publicacoes: 'automática: publicações', peso: 'automática: peso', mestrado: 'etapas', marcos: 'etapas', ingles: 'etapas', carreira: 'etapas',
     quantidade: 'quantidade registrada por você', check: 'marcar como feita', 'pos-dpc': 'automática: módulos da pós em Processo Civil' };

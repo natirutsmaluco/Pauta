@@ -8,7 +8,7 @@
 
   const TRILHAS = {
     ingles: { nome: 'Inglês · Mairo Vergara', curto: 'Inglês', cor: '#6161FF' },
-    direito: { nome: 'Videoaulas · Direito do Trabalho', curto: 'Direito do Trabalho', cor: '#579BFC' },
+    direito: { nome: 'Pós Legale · Advocacia Trabalhista', curto: 'Pós Legale', cor: '#579BFC' },
     leitura: { nome: 'Leitura', curto: 'Leitura', cor: '#FDAB3D' },
     mestrado: { nome: 'Mestrado e TCC', curto: 'Mestrado e TCC', cor: '#E2445C' },
     escrita: { nome: 'Escrita acadêmica', curto: 'Escrita', cor: '#00A9A5' },
@@ -18,6 +18,9 @@
   };
   P.TRILHAS = TRILHAS;
   P.abasEstudos = P.abasEstudos || []; // outros módulos acrescentam abas: [id, rótulo, função]
+  // especializações on-line: { id, nome, tema, trilha, configurada(), modulos(), atual(), prefixo(n), tituloFoco(), aulas[] }
+  P.especializacoes = P.especializacoes || [];
+  const espDaTrilha = t => P.especializacoes.find(e => e.trilha === t && e.configurada());
   const b = (trilha, min) => ({ trilha, min });
   const PLANO_PADRAO = {
     1: [b('ingles', 20), b('direito', 30), b('mestrado', 50), b('leitura', 30)],
@@ -285,22 +288,39 @@
   }
   P.registrarLeitura = registrarLeitura;
 
-  function registrarAula(cursoId) {
-    const cursos = P.itens('curso').filter(c => c.dados.status !== 'Concluído');
+  // Videoaula assistida: escolhe a especialização e o módulo (as pós são on-line)
+  function registrarAula(pre) {
+    pre = pre && typeof pre === 'object' ? pre : {};
+    const esps = P.especializacoes.filter(e => e.configurada());
+    const ultima = P.registros('aula', r => r.dados.curso && esps.some(e => e.id === r.dados.curso)).sort((a, b) => (b.criado_em || '').localeCompare(a.criado_em || ''))[0];
+    const sel = pre.curso || (ultima && ultima.dados.curso) || (esps.find(e => e.id === 'legale') || esps[0] || {}).id || 'avulsa';
     P.dialogo({
-      titulo: 'Registrar videoaula',
-      corpo: `<label class="campo"><span>Curso</span><select name="curso"><option value="">Aula avulsa (YouTube, palestra…)</option>${cursos.map(c => `<option value="${c.id}"${c.id === cursoId ? ' selected' : ''}>${esc(c.dados.nome)}</option>`).join('')}</select></label>
-        <label class="campo"><span>Aula</span><input type="text" name="titulo" placeholder="ex.: Terceirização após o Tema 725"></label>
-        <div class="lado"><label class="campo"><span>Tema</span><select name="tema"><option value="direito">Direito do Trabalho</option><option value="processo">Pós · Processo Civil</option><option value="ingles">Inglês</option><option value="outro">Outro</option></select></label>
-          <label class="campo"><span>Minutos (opcional)</span><input type="number" min="0" name="minutos"></label></div>
-        <label class="campo"><span>Data</span><input type="date" name="data" value="${D.hoje()}"></label>`,
+      titulo: 'Videoaula assistida',
+      corpo: `<div class="lado"><label class="campo"><span>Curso</span><select name="curso">${esps.map(e => `<option value="${e.id}"${e.id === sel ? ' selected' : ''}>${esc(e.nome)}</option>`).join('')}<option value="avulsa"${sel === 'avulsa' ? ' selected' : ''}>Aula avulsa (fora das pós)</option></select></label>
+          <label class="campo"><span>Módulo</span><select name="modulo"></select></label></div>
+        <label class="campo"><span>Aula ou tema</span><input type="text" name="titulo" list="dl-aulas" placeholder="ex.: Tema 2 · Teoria da peça I"></label><datalist id="dl-aulas"></datalist>
+        <div class="lado"><label class="campo"><span>Minutos (opcional)</span><input type="number" min="0" name="minutos"></label>
+          <label class="campo"><span>Data</span><input type="date" name="data" value="${D.hoje()}"></label></div>
+        ${esps.length ? '' : '<p class="vazio" style="padding:0;font-size:.85rem">Configure as especializações em Estudos para escolher o módulo.</p>'}`,
       rodape: `<button class="btn" type="button" data-fechar>Cancelar</button><button class="btn primario" value="ok">Registrar</button>`,
-      aoAbrir: f => { const upd = () => { const c = cursos.find(x => x.id === f.elements.curso.value); if (c) f.elements.tema.value = c.dados.tema || 'direito'; }; f.elements.curso.onchange = upd; upd(); },
+      aoAbrir: f => {
+        const upd = () => {
+          const e = esps.find(x => x.id === f.elements.curso.value), m = f.elements.modulo, dl = f.querySelector('#dl-aulas');
+          if (!e) { m.innerHTML = '<option value="">—</option>'; m.disabled = true; dl.innerHTML = ''; return; }
+          m.disabled = false;
+          const at = pre.curso === e.id && pre.modulo ? Number(pre.modulo) : e.atual();
+          m.innerHTML = e.modulos().map(x => `<option value="${x.n}"${x.n === at ? ' selected' : ''}>${x.n} · ${esc(x.t)}</option>`).join('');
+          dl.innerHTML = (e.aulas || []).map(a => `<option value="${esc(a)}">`).join('');
+        };
+        f.elements.curso.onchange = upd; upd();
+        if (pre.titulo) f.elements.titulo.value = pre.titulo;
+      },
       aoEnviar: async f => {
-        const c = cursos.find(x => x.id === f.elements.curso.value), tema = f.elements.tema.value, min = Number(f.elements.minutos.value) || 0, data = f.elements.data.value;
-        await P.registrar('aula', data, { curso_id: c ? c.id : null, titulo: f.elements.titulo.value, tema });
-        if (min) await P.registrar('estudo', data, { trilha: ['ingles', 'direito', 'processo'].includes(tema) ? tema : 'curso', minutos: min, titulo: f.elements.titulo.value });
-        if (c) await P.salvarItem('curso', { ...c.dados, aulas_feitas: (c.dados.aulas_feitas || 0) + 1 }, c.id);
+        const e = esps.find(x => x.id === f.elements.curso.value);
+        const n = e ? Number(f.elements.modulo.value) || null : null, tit = f.elements.titulo.value.trim();
+        const min = Number(f.elements.minutos.value) || 0, data = f.elements.data.value || D.hoje();
+        await P.registrar('aula', data, { curso: e ? e.id : null, modulo: n, titulo: tit, tema: e ? e.tema : 'direito' });
+        if (min) await P.registrar('estudo', data, { trilha: e ? e.trilha : 'curso', minutos: min, titulo: e && n ? `${e.prefixo(n)}${tit ? ' · ' + tit : ''}` : tit });
         P.toast('Videoaula registrada.');
       }
     });
@@ -418,8 +438,8 @@
   let aba = 'hoje';
   function vEstudos() {
     const extras = P.abasEstudos;
-    const abas = [['hoje', 'Hoje'], ['ingles', 'Inglês'], ...extras.map(([v, r]) => [v, r]), ['cursos', 'Cursos'], ['leitura', 'Leitura'], ['plano', 'Plano']];
-    const fn = { hoje: abaHoje, ingles: abaIngles, cursos: abaCursos, leitura: abaLeitura, plano: abaPlano, ...Object.fromEntries(extras.map(([v, , f]) => [v, f])) }[aba] || abaHoje;
+    const abas = [['hoje', 'Hoje'], ['ingles', 'Inglês'], ...extras.map(([v, r]) => [v, r]), ['leitura', 'Leitura'], ['plano', 'Plano']];
+    const fn = { hoje: abaHoje, ingles: abaIngles, leitura: abaLeitura, plano: abaPlano, ...Object.fromEntries(extras.map(([v, , f]) => [v, f])) }[aba] || abaHoje;
     const corpo = fn();
     return P.topo('Estudos', `Hoje: ${fmtMin(P.minutosEstudo(null, D.hoje(), D.hoje()))} de estudo registrados`,
       `<button class="btn" data-acao="estudo-manual">Registrar sem cronômetro</button><button class="btn primario" data-acao="foco-novo">${IC.foco} Começar foco</button>`) +
@@ -440,9 +460,11 @@
     const tr = TRILHAS[bl.trilha] || TRILHAS.outro, ok = bl.feito >= bl.min;
     const blocos = bl.min <= 30 ? 1 : Math.round(bl.min / 25), dur = bl.min <= 30 ? bl.min : 25;
     return `<div class="bloco"><span class="anel">${ok ? '<span class="ok"></span>' : `<svg width="34" height="34" viewBox="0 0 34 34"><circle cx="17" cy="17" r="14" fill="none" stroke="var(--linha)" stroke-width="4"/><circle cx="17" cy="17" r="14" fill="none" stroke="${tr.cor}" stroke-width="4" stroke-linecap="round" stroke-dasharray="87.96" stroke-dashoffset="${(87.96 * (1 - bl.feito / bl.min)).toFixed(2)}"/></svg>`}</span>
-      <div class="corpo" style="flex:1"><div class="titulo">${esc(tr.nome)}</div><div class="meta">${bl.feito} de ${bl.min} min${bl.trilha === 'ingles' ? ' · ' + esc(ETAPAS[(ingles().etapa || 1) - 1].nome) : ''}</div></div>
+      <div class="corpo" style="flex:1"><div class="titulo">${esc(tr.nome)}</div><div class="meta">${bl.feito} de ${bl.min} min${bl.trilha === 'ingles' ? ' · ' + esc(ETAPAS[(ingles().etapa || 1) - 1].nome) : ''}${tituloFoco(bl.trilha) ? ' · ' + esc(tituloFoco(bl.trilha)) : ''}</div></div>
       ${ok ? '' : `<button class="btn pequeno primario" data-acao="foco-bloco" data-trilha="${bl.trilha}" data-bloco="${dur}" data-blocos="${blocos}">${IC.foco} ${blocos > 1 ? blocos + '×' + dur : dur} min</button>`}</div>`;
   }
+  function tituloFoco(trilha) { const e = espDaTrilha(trilha); return e ? e.tituloFoco() : ''; }
+  P.tituloFocoTrilha = tituloFoco;
 
   function abaHoje() {
     const bl = blocosDeHoje(), ini = segunda(new Date()), isoIni = D.iso(ini), isoFim = D.iso(D.soma(ini, 6));
@@ -494,22 +516,6 @@
         ${testes.length ? `<div class="lista">${testes.map(t => `<div class="item" data-acao="registro-apagar" data-id="${t.id}"><span class="pilula lilas">${esc(t.dados.nivel)}</span><div class="corpo"><div class="titulo">${esc(t.dados.onde || 'Teste')}${t.dados.nota ? ' · ' + esc(t.dados.nota) : ''}</div><div class="meta">${D.curta(t.data)}</div></div></div>`).join('')}</div>`
           : '<p class="vazio">Faça um teste agora para ter o ponto de partida. Depois, um a cada três meses.</p>'}</section>
     </div>`;
-  }
-
-  function abaCursos() {
-    const cs = P.itens('curso');
-    const ord = { 'Em andamento': 0, 'Quero fazer': 1, 'Pausado': 2, 'Concluído': 3 };
-    const aulasHoje = P.registros('aula', r => r.data === D.hoje()).length;
-    return `<section class="cartao" style="margin-bottom:16px"><div class="destaque" style="justify-content:space-between;flex-wrap:wrap"><div><div class="big num">${aulasHoje}</div><div class="vazio" style="padding:0">videoaula(s) hoje</div></div>
-      <div class="acoes"><button class="btn primario" data-acao="aula-registrar">${IC.video} Registrar videoaula</button><button class="btn" data-acao="curso-novo">${IC.mais} Curso</button></div></div></section>
-      ${cs.length ? `<div class="colunas">${[...cs].sort((a, b) => (ord[a.dados.status] ?? 9) - (ord[b.dados.status] ?? 9)).map(c => {
-        const d = c.dados, pa = d.aulas_total ? Math.round(100 * (d.aulas_feitas || 0) / d.aulas_total) : null, pm = d.modulos_total ? Math.round(100 * (d.modulos_feitos || 0) / d.modulos_total) : null;
-        return `<section class="cartao"><h2>${esc(d.nome)} <span class="dir"><button class="btn pequeno" data-acao="curso-editar" data-id="${c.id}">Editar</button></span></h2>
-          <div class="meta vazio" style="padding:0 0 8px;font-size:.85rem">${esc(d.plataforma || '')}${d.plataforma ? ' · ' : ''}${{ direito: 'Direito do Trabalho', ingles: 'Inglês', processo: 'Pós · Processo Civil' }[d.tema] || 'Outro'} · <span class="pilula ${d.status === 'Concluído' ? 'ok' : ''}">${esc(d.status)}</span></div>
-          <div class="bloco" style="border:0;padding:4px 0"><span style="width:70px;font-size:.85rem;color:var(--mute)">Aulas</span><div class="barra"><i style="width:${pa ?? 0}%"></i></div><span class="num" style="font-size:.85rem">${d.aulas_feitas || 0}${d.aulas_total ? '/' + d.aulas_total : ''}</span></div>
-          <div class="bloco" style="border:0;padding:4px 0"><span style="width:70px;font-size:.85rem;color:var(--mute)">Módulos</span><div class="barra" style="--c:var(--verde)"><i style="width:${pm ?? 0}%"></i></div><span class="num" style="font-size:.85rem">${d.modulos_feitos || 0}${d.modulos_total ? '/' + d.modulos_total : ''}</span></div>
-          ${d.status !== 'Concluído' ? `<div class="acoes" style="margin-top:8px"><button class="btn pequeno primario" data-acao="aula-curso" data-id="${c.id}">+1 aula</button><button class="btn pequeno" data-acao="modulo-concluir" data-id="${c.id}">Concluí um módulo</button>${d.link ? `<a class="btn pequeno" href="${esc(d.link)}" target="_blank" rel="noopener">Abrir</a>` : ''}</div>` : ''}
-        </section>`; }).join('')}</div>` : '<p class="vazio">Cadastre os cursos on-line que você está fazendo para acompanhar aulas e módulos.</p>'}`;
   }
 
   // ------------------------------------------------------------------
@@ -679,7 +685,7 @@
     'estudos-aba': d => { aba = d.aba; if (P.S.vista !== 'estudos') P.irPara('estudos'); else P.render(); },
     'foco-novo': () => folhaFoco(),
     'foco-ingles': () => iniciarFoco({ trilha: 'ingles', bloco: 20, blocos: 1, titulo: ETAPAS[(ingles().etapa || 1) - 1].nome }),
-    'foco-bloco': d => iniciarFoco({ trilha: d.trilha, bloco: Number(d.bloco), blocos: Number(d.blocos) }),
+    'foco-bloco': d => iniciarFoco({ trilha: d.trilha, bloco: Number(d.bloco), blocos: Number(d.blocos), titulo: tituloFoco(d.trilha) }),
     'estudo-manual': () => registrarEstudoManual(),
     'leitura-registrar': () => registrarLeitura(),
     'leitura-obra': d => registrarLeitura(d.id),
@@ -687,11 +693,11 @@
     'lit-novo': () => editarLivroLit(null),
     'lit-editar': d => editarLivroLit(livrosLit().find(x => x.id === d.id)),
     'aula-registrar': () => registrarAula(),
-    'aula-curso': d => registrarAula(d.id),
+    'aula-curso': () => registrarAula(),
     'curso-novo': () => editarCurso(null),
     'curso-editar': d => editarCurso(P.itens('curso').find(x => x.id === d.id)),
     'modulo-concluir': d => concluirModulo(d.id),
-    'ir-cursos': () => { aba = 'cursos'; P.irPara('estudos'); },
+    'ir-cursos': () => { aba = (P.abasEstudos[0] || ['hoje'])[0]; P.irPara('estudos'); },
     'palavra-nova': () => editarPalavra(null),
     'palavra-editar': d => editarPalavra(P.itens('palavra').find(x => x.id === d.id)),
     'ingles-teste': () => registrarTeste(),

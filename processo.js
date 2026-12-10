@@ -65,6 +65,15 @@
   const minutos = n => S.registros.filter(doFoco(n)).reduce((a, r) => a + (Number(r.dados.minutos) || 0), 0);
   const fmtH = m => m >= 60 ? `${Math.floor(m / 60)}h${m % 60 ? String(m % 60).padStart(2, '0') : ''}` : `${m} min`;
   const modulosNoAno = ano => nums().filter(n => mesDe(n).getFullYear() === ano);
+  const aulasDo = n => P.registros('aula', r => r.dados.curso === 'dpc' && Number(r.dados.modulo) === n).length;
+  const moduloAtual = () => { const a = moduloDoMes(); return a >= 1 && a <= N && !feito(a) ? a : (proximoPendente() || Math.min(Math.max(a, 1), N)); };
+
+  // registro na lista de especializações (videoaulas e foco do plano semanal)
+  P.especializacoes.push({
+    id: 'dpc', nome: 'Pós Processo Civil (PUC-SP Digital)', tema: 'processo', trilha: 'processo', aulas: [],
+    configurada: () => !!cfg(), modulos: () => MODULOS.map((m, i) => ({ n: i + 1, t: m.t })), atual: moduloAtual,
+    prefixo: n => `Módulo ${n}`, tituloFoco: () => { const n = moduloAtual(); return `Módulo ${n} · ${MODULOS[n - 1].t}`; }
+  });
 
   // ------------------------------------------------------------------
   // meta de 2027 (aparece em Metas e na tela Hoje)
@@ -219,9 +228,10 @@
         <div class="mod-corpo"><p>${esc(m.temas)}</p>
           ${m.prof.length ? `<p class="vazio" style="padding:0;font-size:.85rem">Professores: ${m.prof.map(esc).join(', ')}</p>` : ''}
           <div class="barra" style="margin:8px 0 4px;--c:#B5431F;max-width:360px" title="${fmtH(min)} de ~20 h"><i style="width:${Math.min(100, Math.round(100 * min / MIN_MOD))}%"></i></div>
+          ${aulasDo(n) ? `<p class="vazio" style="padding:0;font-size:.82rem">${aulasDo(n)} videoaula(s) registrada(s)</p>` : ''}
           <div class="chips" style="margin-top:8px">${CHECK.map(([k, r]) => `<button type="button" class="chip${e[k] ? ' marcado' : ''}" aria-pressed="${!!e[k]}" data-acao="dpc-check" data-n="${n}" data-k="${k}">${e[k] ? '✓ ' : ''}${r}</button>`).join('')}</div>
           <div class="acoes" style="margin-top:10px">${feito(n) ? `<span class="vazio" style="padding:0;font-size:.85rem">Concluído em ${D.curta(e.concluido_em)}</span><button class="btn pequeno" data-acao="dpc-concluir" data-n="${n}">Reabrir</button>`
-            : `<button class="btn pequeno primario" data-acao="dpc-estudar" data-n="${n}">${IC.foco} Estudar 2×25 min</button><button class="btn pequeno" data-acao="dpc-concluir" data-n="${n}">Concluí o módulo</button>`}</div></div></details>`;
+            : `<button class="btn pequeno primario" data-acao="dpc-estudar" data-n="${n}">${IC.foco} Estudar 2×25 min</button><button class="btn pequeno" data-acao="dpc-aula" data-n="${n}">${IC.video} Videoaula</button><button class="btn pequeno" data-acao="dpc-concluir" data-n="${n}">Concluí o módulo</button>`}</div></div></details>`;
     };
 
     return `<div class="colunas" style="margin-bottom:16px">
@@ -251,7 +261,7 @@
             <li>Cada módulo concluído conta para a meta mensal <i>“Terminar um curso ou módulo on-line”</i> e vale XP.</li>
             <li>${meta ? `A meta de ${ANO_META} <i>“${esc(meta.titulo)}”</i> se atualiza sozinha.` : `Crie a meta de ${ANO_META} para acompanhar o ano.`}</li>
             <li>Os prazos ficam na Agenda e em Pendências, no cronograma “${CRON}”.</li>
-            <li>Videoaulas da pós podem ser registradas com o tema <i>Pós · Processo Civil</i>.</li></ul>
+            <li>As videoaulas se registram no próprio módulo (botão <i>Videoaula</i>) e contam para a meta diária de videoaula.</li></ul>
           <p class="vazio" style="font-size:.8rem">Grade conforme a <a href="${PAGINA}" target="_blank" rel="noopener">página do curso</a> em dez. 2026. Se a ordem mudar na plataforma, me avise para ajustar.</p></section>
       </div>`;
   }
@@ -279,6 +289,7 @@
     'dpc-check': d => alternarCheck(Number(d.n), d.k),
     'dpc-concluir': d => concluir(Number(d.n)),
     'dpc-estudar': d => estudar(d.n ? Number(d.n) : null),
+    'dpc-aula': d => P.registrarAula({ curso: 'dpc', modulo: Number(d.n) }),
     'dpc-meta': async () => { try { await garantirMeta(); P.toast(`Meta de ${ANO_META} criada.`); } catch (e) { P.toast(e.message, 'erro'); } }
   });
 })();
