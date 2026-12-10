@@ -1,0 +1,589 @@
+// =====================================================================
+// PAUTA · estudos: foco (pomodoro), plano semanal, inglês, cursos e leitura
+// =====================================================================
+(function () {
+  'use strict';
+  const P = window.Pauta;
+  const { S, D, esc, $, IC } = P;
+
+  const TRILHAS = {
+    ingles: { nome: 'Inglês · Mairo Vergara', curto: 'Inglês', cor: '#6161FF' },
+    direito: { nome: 'Videoaulas · Direito do Trabalho', curto: 'Direito do Trabalho', cor: '#579BFC' },
+    leitura: { nome: 'Leitura', curto: 'Leitura', cor: '#FDAB3D' },
+    mestrado: { nome: 'Mestrado e TCC', curto: 'Mestrado e TCC', cor: '#E2445C' },
+    escrita: { nome: 'Escrita acadêmica', curto: 'Escrita', cor: '#00A9A5' },
+    curso: { nome: 'Curso on-line', curto: 'Curso', cor: '#00C875' },
+    outro: { nome: 'Outro estudo', curto: 'Outro', cor: '#676879' }
+  };
+  P.TRILHAS = TRILHAS;
+  const b = (trilha, min) => ({ trilha, min });
+  const PLANO_PADRAO = {
+    1: [b('ingles', 20), b('direito', 30), b('mestrado', 50), b('leitura', 30)],
+    2: [b('ingles', 20), b('direito', 30), b('escrita', 50), b('leitura', 30)],
+    3: [b('ingles', 20), b('direito', 30), b('mestrado', 50), b('leitura', 30)],
+    4: [b('ingles', 20), b('direito', 30), b('escrita', 50), b('leitura', 30)],
+    5: [b('ingles', 20), b('direito', 30), b('curso', 50), b('leitura', 30)],
+    6: [b('ingles', 40), b('curso', 50), b('leitura', 60)],
+    0: [b('ingles', 20), b('leitura', 30)]
+  };
+  const FOCO_PADRAO = { foco: 25, curta: 5, longa: 15, ciclos: 4 };
+  const ETAPAS = [
+    { n: 1, nome: 'Fundação', desc: 'Textos com áudio para criar a base de compreensão oral e de vocabulário (cerca de 1.200 palavras).', meses: 2,
+      dica: 'Escute o áudio do texto da aula, leia acompanhando a tradução e escute de novo sem olhar o texto.' },
+    { n: 2, nome: 'Mineração de sentenças', desc: 'O vocabulário cresce com frases tiradas do que você lê e escuta (cerca de 2.400 palavras).', meses: 2,
+      dica: 'Escute e leia o texto do dia e salve de 3 a 5 frases novas na sua lista. Revise as frases da semana.' },
+    { n: 3, nome: 'O MAR', desc: 'Compreensão oral de inglês natural: séries, filmes e conversas entre nativos (cerca de 3.500 palavras).', meses: 3,
+      dica: 'Escolha um trecho curto de série ou vídeo e treine com a técnica do MAR, como o curso ensina.' },
+    { n: 4, nome: 'Transição monolíngue', desc: 'Passagem gradual do material bilíngue para o material 100% em inglês (cerca de 4.500 palavras).', meses: 3,
+      dica: 'Troque aos poucos o material com tradução por material só em inglês, como o curso orienta.' },
+    { n: 5, nome: 'Estudos monolíngues', desc: 'Tudo em inglês. É onde a fluência se consolida.', meses: null, dica: 'Estude só com material em inglês.' },
+    { n: 6, nome: 'Fala e escrita', desc: 'Técnicas opcionais para pronúncia, fala e escrita.', meses: null, dica: 'Escolha a técnica que serve ao seu objetivo do momento.' }
+  ];
+  const NIVEIS = ['A1', 'A2', 'B1', 'B2', 'C1', 'C2'];
+
+  const est = () => S.prefs.estudos || {};
+  const plano = () => est().plano || PLANO_PADRAO;
+  const focoCfg = () => ({ ...FOCO_PADRAO, ...(est().foco || {}) });
+  const ingles = () => S.prefs.ingles || { etapa: 1, inicio: {}, aulas: {} };
+  const gravarEst = patch => P.gravarPrefs({ estudos: { ...est(), ...patch } });
+  const gravarIngles = patch => P.gravarPrefs({ ingles: { ...ingles(), ...patch } });
+
+  P.ganchos.semente.push(async () => {
+    if (!S.prefs.estudos) await P.gravarPrefs({ estudos: { plano: PLANO_PADRAO, foco: FOCO_PADRAO } });
+    if (!S.prefs.ingles) await P.gravarPrefs({ ingles: { etapa: 1, inicio: { 1: '2027-01-04' }, aulas: {} } });
+  });
+
+  // ------------------------------------------------------------------
+  // números
+  // ------------------------------------------------------------------
+  const noIntervalo = (r, de, ate) => r.data >= de && r.data <= ate;
+  P.minutosEstudo = (trilha, de, ate) => S.registros
+    .filter(r => (r.tipo === 'foco' || r.tipo === 'estudo') && noIntervalo(r, de, ate) && (!trilha || r.dados.trilha === trilha))
+    .reduce((a, r) => a + (Number(r.dados.minutos) || 0), 0);
+  const segunda = d => { const x = new Date(d.getFullYear(), d.getMonth(), d.getDate()); x.setDate(x.getDate() - ((x.getDay() + 6) % 7)); return x; };
+  const minutosPlanejados = (trilha, iniDate) => { let t = 0; for (let i = 0; i < 7; i++) { const dw = D.soma(iniDate, i).getDay(); for (const bl of plano()[dw] || []) if (bl.trilha === trilha) t += bl.min; } return t; };
+
+  P.semanaEstudos = (isoIni, isoFim) => {
+    const ini = D.data(isoIni);
+    const linhas = Object.keys(TRILHAS).map(t => ({ t, feito: P.minutosEstudo(t, isoIni, isoFim), plan: minutosPlanejados(t, ini) })).filter(x => x.feito || x.plan);
+    return `<div class="lista" style="margin-top:12px">${linhas.map(x => barraTrilha(x.t, x.feito, x.plan)).join('')}</div>`;
+  };
+  function barraTrilha(t, feito, plan) {
+    const tr = TRILHAS[t] || TRILHAS.outro;
+    return `<div class="bloco"><span class="ponto" style="--c:${tr.cor}"></span><div class="corpo" style="flex:1;min-width:0"><div class="titulo" style="font-size:.92rem">${esc(tr.curto)}</div>
+      <div class="barra" style="margin-top:5px;--c:${tr.cor}"><i style="width:${plan ? Math.min(100, Math.round(100 * feito / plan)) : (feito ? 100 : 0)}%"></i></div></div>
+      <span class="num" style="font-size:.85rem;color:var(--mute)">${fmtMin(feito)}${plan ? ' / ' + fmtMin(plan) : ''}</span></div>`;
+  }
+  const fmtMin = m => m >= 60 ? `${Math.floor(m / 60)}h${m % 60 ? String(m % 60).padStart(2, '0') : ''}` : `${m} min`;
+
+  P.resumoIngles = () => {
+    const ig = ingles(), et = ETAPAS[(ig.etapa || 1) - 1];
+    const frases = P.itens('palavra').length;
+    const t = P.registros('teste-ingles').sort((a, b) => b.data.localeCompare(a.data))[0];
+    return `Etapa ${et.n} · ${et.nome}${frases ? ` · ${frases} frases salvas` : ''}${t ? ` · último teste: ${t.dados.nivel}` : ''}`;
+  };
+
+  // ------------------------------------------------------------------
+  // FOCO (pomodoro)
+  // ------------------------------------------------------------------
+  const K = 'pauta.foco';
+  let F = null, relogio = null, audioCtx = null;
+  const salvarF = () => { if (F) localStorage.setItem(K, JSON.stringify(F)); else localStorage.removeItem(K); };
+  const restante = () => !F ? 0 : F.pausado ? F.restante : Math.max(0, Math.round((F.fimEm - Date.now()) / 1000));
+  const mmss = s => `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
+
+  function destravarAudio() { try { audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)(); if (audioCtx.state === 'suspended') audioCtx.resume(); } catch {} }
+  function tocar() {
+    try {
+      destravarAudio(); if (!audioCtx) return;
+      [660, 660, 880].forEach((f, i) => {
+        const o = audioCtx.createOscillator(), g = audioCtx.createGain(), t = audioCtx.currentTime + i * 0.28;
+        o.frequency.value = f; o.type = 'sine'; g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.25, t + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.24);
+        o.connect(g).connect(audioCtx.destination); o.start(t); o.stop(t + 0.26);
+      });
+    } catch {}
+    try { navigator.vibrate && navigator.vibrate([200, 100, 200]); } catch {}
+  }
+
+  function iniciarFoco({ trilha = 'outro', titulo = '', bloco, blocos = 1 } = {}) {
+    destravarAudio();
+    const c = focoCfg(); bloco = bloco || c.foco;
+    F = { trilha, titulo, bloco, planejados: blocos, feitos: 0, fase: 'foco', duracao: bloco * 60, fimEm: Date.now() + bloco * 60000, pausado: false, inicioFase: Date.now() };
+    salvarF(); abrirFoco(); ligarRelogio();
+  }
+  P.iniciarFoco = iniciarFoco;
+
+  async function fimDaFase() {
+    const c = focoCfg();
+    if (F.fase === 'foco') {
+      F.feitos++;
+      try { await P.registrar('foco', D.hoje(), { trilha: F.trilha, minutos: F.bloco, titulo: F.titulo }); } catch (e) { P.toast(e.message, 'erro'); }
+      tocar();
+      if (document.hidden) P.avisar('Foco concluído', `${TRILHAS[F.trilha]?.curto || ''}: ${F.feitos} de ${F.planejados}. Hora da pausa.`);
+      if (F.feitos >= F.planejados) { F.fase = 'fim'; F.pausado = true; F.restante = 0; }
+      else { const longa = F.feitos % c.ciclos === 0; F.fase = longa ? 'longa' : 'curta'; F.duracao = (longa ? c.longa : c.curta) * 60; F.fimEm = Date.now() + F.duracao * 1000; F.pausado = false; }
+    } else if (F.fase === 'curta' || F.fase === 'longa') {
+      tocar(); if (document.hidden) P.avisar('Pausa encerrada', 'Pronto para o próximo bloco de foco?');
+      F.fase = 'aguardando'; F.pausado = true; F.restante = F.bloco * 60; F.duracao = F.bloco * 60;
+    }
+    salvarF(); desenharFoco();
+  }
+
+  function ligarRelogio() {
+    clearInterval(relogio);
+    relogio = setInterval(() => {
+      if (!F) { clearInterval(relogio); return; }
+      if (!F.pausado && restante() <= 0) fimDaFase(); else atualizarTempo();
+    }, 1000);
+  }
+
+  function atualizarTempo() {
+    if (!F) return;
+    const s = restante(), frac = F.duracao ? s / F.duracao : 0;
+    const t = $('#foco .tempo'); if (t) t.textContent = mmss(s);
+    const arco = $('#foco .arco'); if (arco) arco.setAttribute('stroke-dashoffset', (728.85 * (1 - frac)).toFixed(2));
+    const mb = $('#minifoco b'); if (mb) mb.textContent = mmss(s);
+    document.title = F.fase === 'foco' && !F.pausado ? `${mmss(s)} · Pauta` : 'Pauta';
+  }
+
+  function abrirFoco() { $('#foco').classList.remove('oculto'); $('#minifoco').classList.add('oculto'); desenharFoco(); }
+  function minimizar() { $('#foco').classList.add('oculto'); desenharMini(); }
+  function desenharMini() {
+    const mb = $('#minifoco');
+    if (!F) { mb.classList.add('oculto'); return; }
+    mb.classList.remove('oculto');
+    const fase = { foco: 'Foco', curta: 'Pausa', longa: 'Pausa longa', aguardando: 'Próximo bloco', fim: 'Concluído' }[F.fase];
+    mb.innerHTML = `<b>${mmss(restante())}</b><span>${fase} · ${esc(TRILHAS[F.trilha]?.curto || '')}</span><button class="btn pequeno primario" type="button" data-foco="abrir">Abrir</button>`;
+  }
+  function desenharFoco() {
+    const el = $('#foco');
+    if (!F) { el.classList.add('oculto'); desenharMini(); document.title = 'Pauta'; return; }
+    if (el.classList.contains('oculto')) { desenharMini(); return; }
+    const tr = TRILHAS[F.trilha] || TRILHAS.outro, s = restante(), frac = F.duracao ? s / F.duracao : 0;
+    const emPausa = F.fase === 'curta' || F.fase === 'longa';
+    const cor = emPausa ? '#FDAB3D' : tr.cor;
+    const fase = { foco: 'Foco', curta: 'Pausa curta', longa: 'Pausa longa', aguardando: 'Pausa encerrada', fim: 'Sessão concluída' }[F.fase];
+    let botoes = '';
+    if (F.fase === 'foco') botoes = `<button class="btn grande primario" data-foco="pausar">${F.pausado ? 'Retomar' : 'Pausar'}</button><button class="btn grande" data-foco="encerrar">Encerrar e registrar</button>`;
+    if (emPausa) botoes = `<button class="btn grande primario" data-foco="pular">Pular a pausa</button><button class="btn grande" data-foco="encerrar">Encerrar</button>`;
+    if (F.fase === 'aguardando') botoes = `<button class="btn grande primario" data-foco="proximo">Começar o próximo foco</button><button class="btn grande" data-foco="encerrar">Encerrar</button>`;
+    if (F.fase === 'fim') botoes = `<button class="btn grande primario" data-foco="mais">Mais um bloco</button><button class="btn grande" data-foco="fechar">Fechar</button>`;
+    el.innerHTML = `<div class="fundo" aria-hidden="true"><i class="b1"></i><i class="b2"></i><i class="b3"></i></div>
+      <div class="fase">${fase}</div>
+      <h2 id="foco-tit">${esc(tr.nome)}${F.titulo ? ` · ${esc(F.titulo)}` : ''}</h2>
+      <div class="anel-foco"><svg width="260" height="260" viewBox="0 0 260 260"><circle cx="130" cy="130" r="116" fill="none" stroke="var(--linha)" stroke-width="12"/>
+        <circle class="arco" cx="130" cy="130" r="116" fill="none" stroke="${cor}" stroke-width="12" stroke-linecap="round" stroke-dasharray="728.85" stroke-dashoffset="${(728.85 * (1 - frac)).toFixed(2)}"/></svg>
+        <div class="tempo">${F.fase === 'fim' ? '✓' : mmss(s)}</div></div>
+      <div class="pontos-foco" aria-label="${F.feitos} de ${F.planejados} blocos">${[...Array(F.planejados)].map((_, i) => `<i class="${i < F.feitos ? 'ok' : ''}"></i>`).join('')}</div>
+      <p class="vazio" style="margin:0">${F.fase === 'fim' ? `${F.feitos * F.bloco} min registrados em ${esc(tr.curto)}.` : `Bloco ${Math.min(F.feitos + 1, F.planejados)} de ${F.planejados} · ${F.bloco} min`}</p>
+      <div class="acoes">${botoes}</div>
+      ${F.fase !== 'fim' ? `<button class="btn pequeno" data-foco="minimizar" style="margin-top:6px">Minimizar</button>` : ''}`;
+    atualizarTempo();
+  }
+
+  async function acaoFoco(a) {
+    if (!F && a !== 'abrir') return;
+    destravarAudio();
+    if (a === 'abrir') return abrirFoco();
+    if (a === 'minimizar') return minimizar();
+    if (a === 'pausar') {
+      if (F.pausado) { F.fimEm = Date.now() + F.restante * 1000; F.pausado = false; } else { F.restante = restante(); F.pausado = true; }
+    }
+    if (a === 'pular' || a === 'proximo') { F.fase = 'foco'; F.duracao = F.bloco * 60; F.fimEm = Date.now() + F.duracao * 1000; F.pausado = false; }
+    if (a === 'mais') { F.planejados++; F.fase = 'foco'; F.duracao = F.bloco * 60; F.fimEm = Date.now() + F.duracao * 1000; F.pausado = false; }
+    if (a === 'encerrar') {
+      if (F.fase === 'foco') {
+        const feitos = Math.floor((F.duracao - restante()) / 60);
+        if (feitos >= 1) { try { await P.registrar('foco', D.hoje(), { trilha: F.trilha, minutos: feitos, titulo: F.titulo, parcial: true }); P.toast(`${feitos} min registrados.`); } catch (e) { P.toast(e.message, 'erro'); } }
+      }
+      F = null; salvarF(); desenharFoco(); P.render(); return;
+    }
+    if (a === 'fechar') { F = null; salvarF(); desenharFoco(); P.render(); return; }
+    salvarF(); desenharFoco(); ligarRelogio();
+  }
+  document.addEventListener('click', ev => { const b = ev.target.closest('[data-foco]'); if (b) { ev.preventDefault(); acaoFoco(b.dataset.foco); } });
+  document.addEventListener('keydown', ev => { if (ev.key === 'Escape' && F && !$('#foco').classList.contains('oculto')) minimizar(); });
+
+  P.ganchos.aoCarregar.push(() => {
+    try { F = JSON.parse(localStorage.getItem(K)); } catch { F = null; }
+    if (!F) return;
+    if (!F.pausado && restante() <= 0) fimDaFase();
+    desenharMini(); ligarRelogio();
+  });
+
+  function folhaFoco(padrao = {}) {
+    const c = focoCfg();
+    P.dialogo({
+      titulo: 'Começar foco',
+      corpo: `<label class="campo"><span>O que você vai estudar</span><select name="trilha">${Object.entries(TRILHAS).map(([k, t]) => `<option value="${k}"${(padrao.trilha || 'ingles') === k ? ' selected' : ''}>${esc(t.nome)}</option>`).join('')}</select></label>
+        <label class="campo"><span>Detalhe (opcional)</span><input type="text" name="titulo" value="${esc(padrao.titulo || '')}" placeholder="ex.: aula 12, capítulo 2 do TCC"></label>
+        <div class="lado"><label class="campo"><span>Duração de cada bloco</span><select name="bloco">${[15, 20, 25, 30, 45, 50].map(m => `<option value="${m}"${(padrao.bloco || c.foco) === m ? ' selected' : ''}>${m} min</option>`).join('')}</select></label>
+          <label class="campo"><span>Blocos</span><select name="blocos">${[1, 2, 3, 4, 5, 6].map(n => `<option${(padrao.blocos || 1) === n ? ' selected' : ''}>${n}</option>`).join('')}</select></label></div>
+        <p class="vazio" style="padding:0;font-size:.85rem">Pausa de ${c.curta} min entre os blocos e de ${c.longa} min a cada ${c.ciclos}. Os minutos contam para as metas e para o plano da semana.</p>`,
+      rodape: `<button class="btn" type="button" data-fechar>Cancelar</button><button class="btn primario" value="ok">Começar</button>`,
+      aoEnviar: async f => { setTimeout(() => iniciarFoco({ trilha: f.elements.trilha.value, titulo: f.elements.titulo.value.trim(), bloco: Number(f.elements.bloco.value), blocos: Number(f.elements.blocos.value) }), 50); }
+    });
+  }
+
+  function registrarEstudoManual() {
+    P.dialogo({
+      titulo: 'Registrar estudo',
+      corpo: `<p class="vazio" style="padding:0">Para o tempo estudado sem o cronômetro.</p>
+        <label class="campo"><span>Trilha</span><select name="trilha">${Object.entries(TRILHAS).map(([k, t]) => `<option value="${k}">${esc(t.nome)}</option>`).join('')}</select></label>
+        <div class="lado"><label class="campo"><span>Minutos</span><input type="number" min="1" name="minutos" required value="20"></label>
+          <label class="campo"><span>Data</span><input type="date" name="data" value="${D.hoje()}"></label></div>
+        <label class="campo"><span>Detalhe (opcional)</span><input type="text" name="titulo"></label>`,
+      rodape: `<button class="btn" type="button" data-fechar>Cancelar</button><button class="btn primario" value="ok">Registrar</button>`,
+      aoEnviar: async f => { await P.registrar('estudo', f.elements.data.value, { trilha: f.elements.trilha.value, minutos: Number(f.elements.minutos.value), titulo: f.elements.titulo.value }); P.toast('Estudo registrado.'); }
+    });
+  }
+
+  // ------------------------------------------------------------------
+  // leitura e aulas
+  // ------------------------------------------------------------------
+  const titObra = o => (o.titulo || (o.referencia_livre || '').replace(/^.+?\.\s+(?=[A-ZÀ-Ý0-9"“](?:[a-zà-ÿ]|\s))/, '').split(/(?<=[?!])\s|\.\s/)[0] || 'obra').slice(0, 70);
+  function registrarLeitura(obraId) {
+    const obras = S.bibliografia.filter(o => o.status === 'Lendo').concat(S.bibliografia.filter(o => o.status === 'A ler'));
+    const sel = obraId || (obras[0] && obras[0].id) || '';
+    P.dialogo({
+      titulo: 'Registrar leitura',
+      corpo: `<label class="campo"><span>Livro ou texto</span><select name="obra"><option value="">Outro (não está na bibliografia)</option>${obras.map(o => `<option value="${o.id}"${o.id === sel ? ' selected' : ''}>${o.status === 'Lendo' ? '● ' : ''}${esc(titObra(o))}</option>`).join('')}</select></label>
+        <div class="tres"><label class="campo"><span>Parei na página</span><input type="number" min="0" name="ate"></label>
+          <label class="campo"><span>ou páginas lidas</span><input type="number" min="0" name="paginas"></label>
+          <label class="campo"><span>Total de páginas</span><input type="number" min="0" name="total"></label></div>
+        <label class="campo"><span>Data</span><input type="date" name="data" value="${D.hoje()}"></label>
+        <p class="vazio" id="info-obra" style="padding:0;font-size:.85rem"></p>`,
+      rodape: `<button class="btn" type="button" data-fechar>Cancelar</button><button class="btn primario" value="ok">Registrar</button>`,
+      aoAbrir: f => {
+        const upd = () => { const o = S.bibliografia.find(x => x.id === f.elements.obra.value);
+          f.elements.total.value = o && o.total_paginas ? o.total_paginas : '';
+          $('#info-obra', f).textContent = o ? `Página atual: ${o.pagina_atual || 0}${o.total_paginas ? ' de ' + o.total_paginas : ''}.` : ''; };
+        f.elements.obra.onchange = upd; upd();
+      },
+      aoEnviar: async f => {
+        const o = S.bibliografia.find(x => x.id === f.elements.obra.value);
+        const ate = Number(f.elements.ate.value) || 0, total = Number(f.elements.total.value) || null;
+        let pags = Number(f.elements.paginas.value) || 0;
+        if (!pags && ate && o) pags = Math.max(0, ate - (o.pagina_atual || 0));
+        if (!pags) throw new Error('Informe a página em que parou ou quantas páginas leu.');
+        await P.registrar('leitura', f.elements.data.value, { obra_id: o ? o.id : null, paginas: pags });
+        if (o) {
+          const nova = ate || (o.pagina_atual || 0) + pags;
+          const patch = { pagina_atual: nova, total_paginas: total || o.total_paginas || null };
+          if (o.status === 'A ler') patch.status = 'Lendo';
+          if (patch.total_paginas && nova >= patch.total_paginas && !o.concluido_em) { patch.status = 'Lido'; patch.concluido_em = D.hoje(); }
+          await P.gravar('bibliografia', patch, o.id);
+          if (patch.status === 'Lido') P.toast('Leitura concluída. Falta o fichamento para a meta do mês.', { acao: 'Fichar', fn: () => P.editarObra(S.bibliografia.find(x => x.id === o.id)), duracao: 9000 });
+          else P.toast(`${pags} páginas registradas.`);
+        } else P.toast(`${pags} páginas registradas.`);
+      }
+    });
+  }
+  P.registrarLeitura = registrarLeitura;
+
+  function registrarAula(cursoId) {
+    const cursos = P.itens('curso').filter(c => c.dados.status !== 'Concluído');
+    P.dialogo({
+      titulo: 'Registrar videoaula',
+      corpo: `<label class="campo"><span>Curso</span><select name="curso"><option value="">Aula avulsa (YouTube, palestra…)</option>${cursos.map(c => `<option value="${c.id}"${c.id === cursoId ? ' selected' : ''}>${esc(c.dados.nome)}</option>`).join('')}</select></label>
+        <label class="campo"><span>Aula</span><input type="text" name="titulo" placeholder="ex.: Terceirização após o Tema 725"></label>
+        <div class="lado"><label class="campo"><span>Tema</span><select name="tema"><option value="direito">Direito do Trabalho</option><option value="ingles">Inglês</option><option value="outro">Outro</option></select></label>
+          <label class="campo"><span>Minutos (opcional)</span><input type="number" min="0" name="minutos"></label></div>
+        <label class="campo"><span>Data</span><input type="date" name="data" value="${D.hoje()}"></label>`,
+      rodape: `<button class="btn" type="button" data-fechar>Cancelar</button><button class="btn primario" value="ok">Registrar</button>`,
+      aoAbrir: f => { const upd = () => { const c = cursos.find(x => x.id === f.elements.curso.value); if (c) f.elements.tema.value = c.dados.tema || 'direito'; }; f.elements.curso.onchange = upd; upd(); },
+      aoEnviar: async f => {
+        const c = cursos.find(x => x.id === f.elements.curso.value), tema = f.elements.tema.value, min = Number(f.elements.minutos.value) || 0, data = f.elements.data.value;
+        await P.registrar('aula', data, { curso_id: c ? c.id : null, titulo: f.elements.titulo.value, tema });
+        if (min) await P.registrar('estudo', data, { trilha: tema === 'ingles' ? 'ingles' : tema === 'direito' ? 'direito' : 'curso', minutos: min, titulo: f.elements.titulo.value });
+        if (c) await P.salvarItem('curso', { ...c.dados, aulas_feitas: (c.dados.aulas_feitas || 0) + 1 }, c.id);
+        P.toast('Videoaula registrada.');
+      }
+    });
+  }
+  P.registrarAula = registrarAula;
+
+  function editarCurso(c) {
+    const novo = !c; c = c || { dados: { nome: '', plataforma: '', tema: 'direito', status: 'Em andamento', aulas_feitas: 0, modulos_feitos: 0 } };
+    const d = c.dados;
+    P.dialogo({
+      titulo: novo ? 'Novo curso' : 'Curso',
+      corpo: `<label class="campo"><span>Curso</span><input type="text" name="nome" required value="${esc(d.nome)}"></label>
+        <div class="lado"><label class="campo"><span>Plataforma</span><input type="text" name="plataforma" value="${esc(d.plataforma || '')}" placeholder="ex.: ESA OAB, Udemy, Mairo Vergara"></label>
+          <label class="campo"><span>Tema</span><select name="tema"><option value="direito"${d.tema === 'direito' ? ' selected' : ''}>Direito do Trabalho</option><option value="ingles"${d.tema === 'ingles' ? ' selected' : ''}>Inglês</option><option value="outro"${d.tema === 'outro' ? ' selected' : ''}>Outro</option></select></label></div>
+        <div class="lado"><label class="campo"><span>Aulas (feitas / total)</span><div style="display:flex;gap:8px"><input type="number" min="0" name="aulas_feitas" value="${d.aulas_feitas || 0}"><input type="number" min="0" name="aulas_total" value="${d.aulas_total || ''}" placeholder="total"></div></label>
+          <label class="campo"><span>Módulos (feitos / total)</span><div style="display:flex;gap:8px"><input type="number" min="0" name="modulos_feitos" value="${d.modulos_feitos || 0}"><input type="number" min="0" name="modulos_total" value="${d.modulos_total || ''}" placeholder="total"></div></label></div>
+        <div class="lado"><label class="campo"><span>Situação</span><select name="status">${P.opcoes(['Quero fazer', 'Em andamento', 'Pausado', 'Concluído'], d.status)}</select></label>
+          <label class="campo"><span>Link</span><input type="url" name="link" value="${esc(d.link || '')}"></label></div>`,
+      rodape: `<div class="esq">${novo ? '' : '<button class="btn perigo" type="button" data-x="apagar">Excluir</button>'}</div><button class="btn" type="button" data-fechar>Cancelar</button><button class="btn primario" value="ok">Salvar</button>`,
+      aoAbrir: f => { const x = f.querySelector('[data-x=apagar]'); if (x) x.onclick = async () => { if (await P.confirmar('Excluir este curso?', 'Excluir')) P.apagar('itens', c.id); }; },
+      aoEnviar: async f => {
+        const g = n => f.elements[n].value, num = n => g(n) === '' ? null : Number(g(n));
+        const dados = { ...d, nome: g('nome').trim(), plataforma: g('plataforma'), tema: g('tema'), status: g('status'), link: g('link'),
+          aulas_feitas: num('aulas_feitas') || 0, aulas_total: num('aulas_total'), modulos_feitos: num('modulos_feitos') || 0, modulos_total: num('modulos_total') };
+        if (dados.status === 'Concluído' && !d.concluido_em) { dados.concluido_em = D.hoje(); await P.registrar('modulo', D.hoje(), { curso_id: c.id || null, nome: dados.nome + ' (curso concluído)' }); }
+        await P.salvarItem('curso', dados, novo ? null : c.id);
+      }
+    });
+  }
+
+  async function concluirModulo(id) {
+    const c = P.itens('curso').find(x => x.id === id); if (!c) return;
+    const n = (c.dados.modulos_feitos || 0) + 1;
+    await P.registrar('modulo', D.hoje(), { curso_id: c.id, nome: `${c.dados.nome} · módulo ${n}` });
+    await P.salvarItem('curso', { ...c.dados, modulos_feitos: n }, c.id);
+    P.toast(`Módulo ${n} concluído. A meta do mês conta.`);
+  }
+
+  // ------------------------------------------------------------------
+  // inglês: palavras e testes
+  // ------------------------------------------------------------------
+  function editarPalavra(p) {
+    const novo = !p; p = p || { dados: { termo: '', frase: '', significado: '', status: 'Nova' } };
+    P.dialogo({
+      titulo: novo ? 'Nova frase ou palavra' : 'Frase ou palavra',
+      corpo: `<label class="campo"><span>Palavra ou expressão</span><input type="text" name="termo" required value="${esc(p.dados.termo)}" lang="en"></label>
+        <label class="campo"><span>Frase onde apareceu</span><textarea name="frase" rows="2" lang="en">${esc(p.dados.frase || '')}</textarea></label>
+        <label class="campo"><span>Significado</span><input type="text" name="significado" value="${esc(p.dados.significado || '')}"></label>
+        <label class="campo"><span>Situação</span><select name="status">${P.opcoes(['Nova', 'Aprendendo', 'Reconheço'], p.dados.status)}</select></label>`,
+      rodape: `<div class="esq">${novo ? '' : '<button class="btn perigo" type="button" data-x="apagar">Excluir</button>'}</div><button class="btn" type="button" data-fechar>Cancelar</button><button class="btn primario" value="ok">Salvar</button>`,
+      aoAbrir: f => { const x = f.querySelector('[data-x=apagar]'); if (x) x.onclick = async () => { if (await P.confirmar('Excluir?', 'Excluir')) P.apagar('itens', p.id); }; },
+      aoEnviar: async f => { const g = n => f.elements[n].value.trim(); await P.salvarItem('palavra', { termo: g('termo'), frase: g('frase'), significado: g('significado'), status: g('status'), etapa: ingles().etapa || 1, data: p.dados.data || D.hoje() }, novo ? null : p.id); }
+    });
+  }
+
+  function registrarTeste() {
+    P.dialogo({
+      titulo: 'Teste de nivelamento',
+      corpo: `<p class="vazio" style="padding:0">Sugestão: um teste gratuito alinhado ao Quadro Europeu (como o EF SET) a cada três meses, para acompanhar a meta do B1.</p>
+        <div class="lado"><label class="campo"><span>Nível</span><select name="nivel">${P.opcoes(NIVEIS, 'A2')}</select></label>
+          <label class="campo"><span>Pontuação (opcional)</span><input type="text" name="nota"></label></div>
+        <div class="lado"><label class="campo"><span>Onde</span><input type="text" name="onde" value="EF SET"></label>
+          <label class="campo"><span>Data</span><input type="date" name="data" value="${D.hoje()}"></label></div>`,
+      rodape: `<button class="btn" type="button" data-fechar>Cancelar</button><button class="btn primario" value="ok">Registrar</button>`,
+      aoEnviar: async f => {
+        const nivel = f.elements.nivel.value;
+        await P.registrar('teste-ingles', f.elements.data.value, { nivel, nota: f.elements.nota.value, onde: f.elements.onde.value });
+        await P.marcarMarco('ingles', 'teste0');
+        if (NIVEIS.indexOf(nivel) >= 2) { await P.marcarMarco('ingles', 'b1'); P.toast('B1 alcançado. Meta de 2027 cumprida.'); } else P.toast('Teste registrado.');
+      }
+    });
+  }
+
+  async function concluirEtapa() {
+    const ig = ingles(), n = ig.etapa || 1;
+    if (!await P.confirmar(`Marcar a etapa ${n} (${ETAPAS[n - 1].nome}) como concluída e começar a ${n + 1}?`, 'Concluir etapa')) return;
+    await gravarIngles({ etapa: Math.min(6, n + 1), inicio: { ...(ig.inicio || {}), [n + 1]: D.hoje() }, fim: { ...(ig.fim || {}), [n]: D.hoje() } });
+    if (n <= 3) await P.marcarMarco('ingles', 'etapa' + n);
+    P.render(); P.toast(`Etapa ${n} concluída.`);
+  }
+
+  // ------------------------------------------------------------------
+  // plano semanal
+  // ------------------------------------------------------------------
+  const DIAS = ['Domingo', 'Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado'];
+  function editarPlano() {
+    const pl = plano();
+    const linha = (bl = { trilha: 'ingles', min: 20 }) => `<div style="display:flex;gap:6px;align-items:center" data-bloco>
+      <select data-b="trilha" style="flex:2">${Object.entries(TRILHAS).map(([k, t]) => `<option value="${k}"${bl.trilha === k ? ' selected' : ''}>${esc(t.curto)}</option>`).join('')}</select>
+      <input type="number" min="5" step="5" data-b="min" value="${bl.min}" style="flex:1;max-width:90px" aria-label="minutos"><span class="vazio" style="padding:0">min</span>
+      <button type="button" class="btn pequeno icone perigo" data-tira aria-label="Remover">✕</button></div>`;
+    P.dialogo({
+      titulo: 'Plano semanal de estudos',
+      corpo: `<p class="vazio" style="padding:0">Blocos de cada dia. Os minutos de foco e de estudo registrados são comparados com este plano.</p>
+        ${[1, 2, 3, 4, 5, 6, 0].map(dw => `<div class="cartao" style="padding:12px;box-shadow:none"><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px"><b>${DIAS[dw]}</b>
+          <button type="button" class="btn pequeno" data-mais="${dw}">${IC.mais} Bloco</button></div>
+          <div class="lista" data-dia="${dw}" style="gap:6px">${(pl[dw] || []).map(linha).join('')}</div></div>`).join('')}`,
+      rodape: `<button class="btn" type="button" data-x="padrao">Voltar ao padrão</button><button class="btn" type="button" data-fechar>Cancelar</button><button class="btn primario" value="ok">Salvar plano</button>`,
+      aoAbrir: f => {
+        f.querySelectorAll('[data-mais]').forEach(bt => bt.onclick = () => f.querySelector(`[data-dia="${bt.dataset.mais}"]`).insertAdjacentHTML('beforeend', linha()));
+        f.addEventListener('click', ev => { const t = ev.target.closest('[data-tira]'); if (t) t.closest('[data-bloco]').remove(); });
+        f.querySelector('[data-x=padrao]').onclick = async () => { await gravarEst({ plano: PLANO_PADRAO }); $('#dlg').close(); P.render(); };
+      },
+      aoEnviar: async f => {
+        const novo = {};
+        f.querySelectorAll('[data-dia]').forEach(l => { novo[l.dataset.dia] = [...l.querySelectorAll('[data-bloco]')].map(x => ({ trilha: x.querySelector('[data-b=trilha]').value, min: Number(x.querySelector('[data-b=min]').value) || 0 })).filter(x => x.min > 0); });
+        await gravarEst({ plano: novo }); P.render(); P.toast('Plano salvo.');
+      }
+    });
+  }
+
+  // ------------------------------------------------------------------
+  // página Estudos
+  // ------------------------------------------------------------------
+  let aba = 'hoje';
+  function vEstudos() {
+    const abas = [['hoje', 'Hoje'], ['ingles', 'Inglês'], ['cursos', 'Cursos'], ['leitura', 'Leitura'], ['plano', 'Plano']];
+    const corpo = { hoje: abaHoje, ingles: abaIngles, cursos: abaCursos, leitura: abaLeitura, plano: abaPlano }[aba]();
+    return P.topo('Estudos', `Hoje: ${fmtMin(P.minutosEstudo(null, D.hoje(), D.hoje()))} de estudo registrados`,
+      `<button class="btn" data-acao="estudo-manual">Registrar sem cronômetro</button><button class="btn primario" data-acao="foco-novo">${IC.foco} Começar foco</button>`) +
+      `<div class="seg abas" role="group" aria-label="Seções de estudos">${abas.map(([v, r]) => `<button type="button" data-acao="estudos-aba" data-aba="${v}" aria-pressed="${aba === v}">${r}</button>`).join('')}</div>` + corpo;
+  }
+  P.vistas.estudos = vEstudos;
+
+  function blocosDeHoje() {
+    const hoje = D.hoje(), blocos = plano()[new Date().getDay()] || [];
+    const usado = {};
+    return blocos.map(bl => {
+      const total = P.minutosEstudo(bl.trilha, hoje, hoje), ja = usado[bl.trilha] || 0;
+      const feito = Math.max(0, Math.min(bl.min, total - ja)); usado[bl.trilha] = ja + bl.min;
+      return { ...bl, feito };
+    });
+  }
+  function linhaBloco(bl) {
+    const tr = TRILHAS[bl.trilha] || TRILHAS.outro, ok = bl.feito >= bl.min;
+    const blocos = bl.min <= 30 ? 1 : Math.round(bl.min / 25), dur = bl.min <= 30 ? bl.min : 25;
+    return `<div class="bloco"><span class="anel">${ok ? '<span class="ok"></span>' : `<svg width="34" height="34" viewBox="0 0 34 34"><circle cx="17" cy="17" r="14" fill="none" stroke="var(--linha)" stroke-width="4"/><circle cx="17" cy="17" r="14" fill="none" stroke="${tr.cor}" stroke-width="4" stroke-linecap="round" stroke-dasharray="87.96" stroke-dashoffset="${(87.96 * (1 - bl.feito / bl.min)).toFixed(2)}"/></svg>`}</span>
+      <div class="corpo" style="flex:1"><div class="titulo">${esc(tr.nome)}</div><div class="meta">${bl.feito} de ${bl.min} min${bl.trilha === 'ingles' ? ' · ' + esc(ETAPAS[(ingles().etapa || 1) - 1].nome) : ''}</div></div>
+      ${ok ? '' : `<button class="btn pequeno primario" data-acao="foco-bloco" data-trilha="${bl.trilha}" data-bloco="${dur}" data-blocos="${blocos}">${IC.foco} ${blocos > 1 ? blocos + '×' + dur : dur} min</button>`}</div>`;
+  }
+
+  function abaHoje() {
+    const bl = blocosDeHoje(), ini = segunda(new Date()), isoIni = D.iso(ini), isoFim = D.iso(D.soma(ini, 6));
+    const recentes = S.registros.filter(r => r.tipo === 'foco' || r.tipo === 'estudo').sort((a, b) => (b.criado_em || '').localeCompare(a.criado_em || '')).slice(0, 8);
+    return `<div class="colunas duas">
+      <section class="cartao"><h2>Foco rápido</h2><p class="vazio" style="padding:0 0 10px">Tem um tempo livre agora? Escolha quanto:</p>
+        <div class="chips">${[[25, 1], [50, 2], [75, 3], [100, 4]].map(([m, n]) => `<button class="chip" data-acao="foco-bloco" data-trilha="${proximaTrilha()}" data-bloco="25" data-blocos="${n}">${m} min</button>`).join('')}</div>
+        <p class="vazio" style="font-size:.85rem">Começa pela trilha mais atrasada da semana: <b>${esc(TRILHAS[proximaTrilha()].curto)}</b>.</p></section>
+      <section class="cartao"><h2>Plano de hoje <span class="dir"><button class="btn pequeno" data-acao="estudos-aba" data-aba="plano">Editar</button></span></h2>
+        ${bl.length ? `<div class="lista">${bl.map(linhaBloco).join('')}</div>` : '<p class="vazio">Nada planejado para hoje.</p>'}</section>
+      <section class="cartao"><h2>Semana por trilha</h2>${P.semanaEstudos(isoIni, isoFim)}</section>
+      <section class="cartao"><h2>Últimos registros</h2>${recentes.length ? `<div class="lista">${recentes.map(r => `<div class="item" data-acao="registro-apagar" data-id="${r.id}" title="Toque para apagar"><span class="ponto" style="--c:${(TRILHAS[r.dados.trilha] || TRILHAS.outro).cor};margin-top:6px"></span>
+        <div class="corpo"><div class="titulo">${esc((TRILHAS[r.dados.trilha] || TRILHAS.outro).curto)}${r.dados.titulo ? ' · ' + esc(r.dados.titulo) : ''}</div><div class="meta">${r.dados.minutos} min · ${D.relativo(r.data)}${r.tipo === 'estudo' ? ' · sem cronômetro' : ''}${r.dados.parcial ? ' · parcial' : ''}</div></div></div>`).join('')}</div>` : '<p class="vazio">Os blocos de foco aparecem aqui.</p>'}</section>
+    </div>`;
+  }
+  function proximaTrilha() {
+    const ini = segunda(new Date()), isoIni = D.iso(ini), hoje = D.hoje();
+    let pior = 'ingles', deficit = -1;
+    for (const t of Object.keys(TRILHAS)) { const pl = minutosPlanejados(t, ini); if (!pl) continue; const df = pl - P.minutosEstudo(t, isoIni, hoje); if (df > deficit) { deficit = df; pior = t; } }
+    return pior;
+  }
+
+  function abaIngles() {
+    const ig = ingles(), atual = ig.etapa || 1, et = ETAPAS[atual - 1];
+    const ini = (ig.inicio || {})[atual];
+    const minEtapa = ini ? P.minutosEstudo('ingles', ini, D.hoje()) : 0;
+    const palavras = P.itens('palavra'), rec = palavras.filter(p => p.dados.status === 'Reconheço').length;
+    const testes = P.registros('teste-ingles').sort((a, b) => b.data.localeCompare(a.data));
+    const prev = ini && et.meses ? D.iso(D.somaMes(D.data(ini), et.meses)) : null;
+    const hojeMin = P.minutosEstudo('ingles', D.hoje(), D.hoje());
+    return `<div class="colunas duas">
+      <section class="cartao"><h2>Etapa atual</h2>
+        <div class="etapa atual"><span class="n">${atual}</span><div><b>${esc(et.nome)}</b><div class="vazio" style="padding:2px 0 0;font-size:.88rem">${esc(et.desc)}</div></div></div>
+        <div class="kpis" style="margin-top:12px"><div class="kpi"><b class="num">${hojeMin}/20</b><span>min hoje</span></div><div class="kpi"><b class="num">${fmtMin(minEtapa)}</b><span>nesta etapa</span></div>
+          <div class="kpi"><b class="num">${(ig.aulas || {})[atual] || 0}</b><span>aulas/textos</span></div></div>
+        <div class="aviso-box" style="margin-top:12px"><b>Seus 20 minutos de hoje:</b> ${esc(et.dica)}</div>
+        ${ini ? `<p class="vazio" style="font-size:.85rem">Começou em ${D.curta(ini)}.${prev ? ` O curso estima cerca de ${et.meses} meses por etapa; no ritmo de 20 min por dia pode levar mais. Referência: ${D.curta(prev)}.` : ''}</p>` : ''}
+        <div class="acoes" style="margin-top:8px"><button class="btn primario" data-acao="foco-ingles">${IC.foco} Foco de 20 min</button><button class="btn" data-acao="ingles-aula">+1 aula ou texto</button><button class="btn" data-acao="ingles-etapa">Concluí esta etapa</button></div>
+      </section>
+      <section class="cartao"><h2>Caminho até o B1</h2><div class="etapas">${ETAPAS.map(e => `<div class="etapa${e.n === atual ? ' atual' : ''}${e.n < atual ? ' feita' : ''}"><span class="n">${e.n < atual ? '✓' : e.n}</span>
+        <div><b>${esc(e.nome)}</b>${e.meses ? ` <span class="vazio" style="font-size:.8rem">· ~${e.meses} meses no curso</span>` : ''}${(ig.fim || {})[e.n] ? `<div class="vazio" style="padding:0;font-size:.8rem">concluída em ${D.curta(ig.fim[e.n])}</div>` : ''}</div></div>`).join('')}</div>
+        <p class="vazio" style="font-size:.82rem">O curso não faz equivalência oficial entre etapas e níveis do Quadro Europeu. Por isso a meta do B1 é medida com testes de nivelamento.</p></section>
+      <section class="cartao"><h2>Frases e palavras <span class="n">${palavras.length}</span><span class="dir"><button class="btn pequeno" data-acao="palavra-nova">${IC.mais} Frase</button></span></h2>
+        <p class="vazio" style="padding:0 0 8px;font-size:.85rem">Para a mineração de sentenças: guarde a frase onde a palavra apareceu. ${rec} já reconhecidas.</p>
+        ${palavras.length ? `<div class="lista">${[...palavras].reverse().slice(0, 12).map(p => `<div class="item" data-acao="palavra-editar" data-id="${p.id}"><div class="corpo"><div class="titulo" lang="en">${esc(p.dados.termo)}</div>
+          <div class="meta">${p.dados.significado ? esc(p.dados.significado) + ' · ' : ''}<span class="pilula ${p.dados.status === 'Reconheço' ? 'ok' : p.dados.status === 'Aprendendo' ? 'aviso' : ''}">${esc(p.dados.status)}</span></div>
+          ${p.dados.frase ? `<div class="meta" lang="en" style="font-style:italic">${esc(p.dados.frase)}</div>` : ''}</div></div>`).join('')}</div>` : '<p class="vazio">Nenhuma frase ainda.</p>'}</section>
+      <section class="cartao"><h2>Testes de nivelamento <span class="dir"><button class="btn pequeno" data-acao="ingles-teste">${IC.mais} Teste</button></span></h2>
+        ${testes.length ? `<div class="lista">${testes.map(t => `<div class="item" data-acao="registro-apagar" data-id="${t.id}"><span class="pilula lilas">${esc(t.dados.nivel)}</span><div class="corpo"><div class="titulo">${esc(t.dados.onde || 'Teste')}${t.dados.nota ? ' · ' + esc(t.dados.nota) : ''}</div><div class="meta">${D.curta(t.data)}</div></div></div>`).join('')}</div>`
+          : '<p class="vazio">Faça um teste agora para ter o ponto de partida. Depois, um a cada três meses.</p>'}</section>
+    </div>`;
+  }
+
+  function abaCursos() {
+    const cs = P.itens('curso');
+    const ord = { 'Em andamento': 0, 'Quero fazer': 1, 'Pausado': 2, 'Concluído': 3 };
+    const aulasHoje = P.registros('aula', r => r.data === D.hoje()).length;
+    return `<section class="cartao" style="margin-bottom:16px"><div class="destaque" style="justify-content:space-between;flex-wrap:wrap"><div><div class="big num">${aulasHoje}</div><div class="vazio" style="padding:0">videoaula(s) hoje</div></div>
+      <div class="acoes"><button class="btn primario" data-acao="aula-registrar">${IC.video} Registrar videoaula</button><button class="btn" data-acao="curso-novo">${IC.mais} Curso</button></div></div></section>
+      ${cs.length ? `<div class="colunas">${[...cs].sort((a, b) => (ord[a.dados.status] ?? 9) - (ord[b.dados.status] ?? 9)).map(c => {
+        const d = c.dados, pa = d.aulas_total ? Math.round(100 * (d.aulas_feitas || 0) / d.aulas_total) : null, pm = d.modulos_total ? Math.round(100 * (d.modulos_feitos || 0) / d.modulos_total) : null;
+        return `<section class="cartao"><h2>${esc(d.nome)} <span class="dir"><button class="btn pequeno" data-acao="curso-editar" data-id="${c.id}">Editar</button></span></h2>
+          <div class="meta vazio" style="padding:0 0 8px;font-size:.85rem">${esc(d.plataforma || '')}${d.plataforma ? ' · ' : ''}${d.tema === 'direito' ? 'Direito do Trabalho' : d.tema === 'ingles' ? 'Inglês' : 'Outro'} · <span class="pilula ${d.status === 'Concluído' ? 'ok' : ''}">${esc(d.status)}</span></div>
+          <div class="bloco" style="border:0;padding:4px 0"><span style="width:70px;font-size:.85rem;color:var(--mute)">Aulas</span><div class="barra"><i style="width:${pa ?? 0}%"></i></div><span class="num" style="font-size:.85rem">${d.aulas_feitas || 0}${d.aulas_total ? '/' + d.aulas_total : ''}</span></div>
+          <div class="bloco" style="border:0;padding:4px 0"><span style="width:70px;font-size:.85rem;color:var(--mute)">Módulos</span><div class="barra" style="--c:var(--verde)"><i style="width:${pm ?? 0}%"></i></div><span class="num" style="font-size:.85rem">${d.modulos_feitos || 0}${d.modulos_total ? '/' + d.modulos_total : ''}</span></div>
+          ${d.status !== 'Concluído' ? `<div class="acoes" style="margin-top:8px"><button class="btn pequeno primario" data-acao="aula-curso" data-id="${c.id}">+1 aula</button><button class="btn pequeno" data-acao="modulo-concluir" data-id="${c.id}">Concluí um módulo</button>${d.link ? `<a class="btn pequeno" href="${esc(d.link)}" target="_blank" rel="noopener">Abrir</a>` : ''}</div>` : ''}
+        </section>`; }).join('')}</div>` : '<p class="vazio">Cadastre os cursos on-line que você está fazendo para acompanhar aulas e módulos.</p>'}`;
+  }
+
+  function abaLeitura() {
+    const lendo = S.bibliografia.filter(o => o.status === 'Lendo');
+    const ultimos = [...Array(14)].map((_, i) => D.iso(D.soma(new Date(), i - 13)));
+    const pags = ultimos.map(d => P.registros('leitura', r => r.data === d).reduce((a, r) => a + (r.dados.paginas || 0), 0));
+    const max = Math.max(20, ...pags);
+    const graf = `<svg class="graf" viewBox="0 0 420 140" role="img" aria-label="Páginas lidas nos últimos 14 dias">
+      <line x1="0" x2="420" y1="${120 - 100 * 20 / max}" y2="${120 - 100 * 20 / max}" stroke="var(--btnb)" stroke-dasharray="4 4" stroke-width="1"/>
+      ${pags.map((p, i) => `<rect x="${i * 30 + 6}" y="${120 - 100 * p / max}" width="18" height="${Math.max(1, 100 * p / max)}" rx="5" fill="${p >= 20 ? '#FDAB3D' : 'color-mix(in srgb,#FDAB3D 45%,transparent)'}"><title>${D.curta(ultimos[i])}: ${p} páginas</title></rect>
+        <text x="${i * 30 + 15}" y="136" text-anchor="middle">${D.data(ultimos[i]).getDate()}</text>`).join('')}</svg>`;
+    return `<div class="colunas duas">
+      <section class="cartao"><h2>Lendo agora <span class="dir"><button class="btn pequeno primario" data-acao="leitura-registrar">${IC.livro} Registrar leitura</button></span></h2>
+        ${lendo.length ? `<div class="lista">${lendo.map(o => { const pc = o.total_paginas ? Math.round(100 * (o.pagina_atual || 0) / o.total_paginas) : 0;
+          return `<div class="item" data-acao="leitura-obra" data-id="${o.id}"><div class="corpo"><div class="titulo">${esc(titObra(o))}</div>
+            <div class="bloco" style="border:0;padding:6px 0 0"><div class="barra" style="--c:#FDAB3D"><i style="width:${pc}%"></i></div><span class="num" style="font-size:.82rem;color:var(--mute)">p. ${o.pagina_atual || 0}${o.total_paginas ? ' de ' + o.total_paginas : ''}</span></div></div></div>`; }).join('')}</div>`
+          : '<p class="vazio">Nenhum livro com a situação “Lendo”. Ao registrar a leitura de uma obra da bibliografia, ela passa para “Lendo”.</p>'}</section>
+      <section class="cartao"><h2>Páginas nos últimos 14 dias</h2>${graf}<div class="legenda"><span>Linha tracejada: meta de 20 páginas por dia</span></div></section>
+    </div>`;
+  }
+
+  function abaPlano() {
+    const pl = plano(), c = focoCfg();
+    return `<section class="cartao" style="margin-bottom:16px"><h2>Plano semanal <span class="dir"><button class="btn pequeno primario" data-acao="plano-editar">Editar plano</button></span></h2>
+      <div class="colunas" style="grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px">${[1, 2, 3, 4, 5, 6, 0].map(dw => { const bl = pl[dw] || []; const tot = bl.reduce((a, x) => a + x.min, 0);
+        return `<div class="kpi"><b style="font-size:1rem">${DIAS[dw]}</b><span>${fmtMin(tot)}</span>${bl.map(x => `<div style="display:flex;gap:6px;align-items:center;margin-top:6px;font-size:.85rem"><span class="ponto" style="--c:${(TRILHAS[x.trilha] || TRILHAS.outro).cor}"></span>${esc((TRILHAS[x.trilha] || TRILHAS.outro).curto)} · ${x.min}</div>`).join('')}</div>`; }).join('')}</div></section>
+      <section class="cartao"><h2>Pomodoro</h2><p class="vazio" style="padding:0">Foco de ${c.foco} min, pausa de ${c.curta} min e pausa longa de ${c.longa} min a cada ${c.ciclos} blocos. Ajuste em Ajustes.</p></section>`;
+  }
+
+  // ------------------------------------------------------------------
+  // tela inicial, ajustes, adicionar e ações
+  // ------------------------------------------------------------------
+  P.ganchos.hojeCartoes.push(() => {
+    if (!S.prefs.estudos) return '';
+    const bl = blocosDeHoje(), falta = bl.filter(x => x.feito < x.min);
+    const min = P.minutosEstudo(null, D.hoje(), D.hoje()), plan = bl.reduce((a, x) => a + x.min, 0);
+    return `<section class="cartao"><h2>${IC.estudos.replace('<svg', '<svg style="width:20px;height:20px;color:var(--btnb)"')} Estudos hoje <span class="n">${fmtMin(min)}${plan ? ' de ' + fmtMin(plan) : ''}</span></h2>
+      ${falta.length ? `<div class="lista">${falta.slice(0, 3).map(linhaBloco).join('')}</div>` : `<p class="vazio">${bl.length ? 'Plano de hoje cumprido.' : 'Nada planejado para hoje.'}</p>`}
+      <div class="acoes" style="margin-top:8px"><button class="btn primario" data-acao="foco-novo">${IC.foco} Começar foco</button><button class="btn" data-ir="estudos">Ver estudos</button></div></section>`;
+  });
+
+  P.ganchos.ajustes.push(() => {
+    const c = focoCfg();
+    return `<section class="cartao"><h2>Pomodoro</h2><div class="lado">
+      <label class="campo"><span>Foco (min)</span><input type="number" min="5" max="120" data-pref="foco-foco" value="${c.foco}"></label>
+      <label class="campo"><span>Pausa curta (min)</span><input type="number" min="1" max="60" data-pref="foco-curta" value="${c.curta}"></label>
+      <label class="campo"><span>Pausa longa (min)</span><input type="number" min="1" max="90" data-pref="foco-longa" value="${c.longa}"></label>
+      <label class="campo"><span>Pausa longa a cada (blocos)</span><input type="number" min="2" max="10" data-pref="foco-ciclos" value="${c.ciclos}"></label></div>
+      <p class="vazio" style="font-size:.85rem">O som toca ao fim de cada fase; com as notificações ativadas, você é avisado mesmo com o app em segundo plano.</p></section>`;
+  });
+  for (const k of ['foco', 'curta', 'longa', 'ciclos']) P.prefsCampo['foco-' + k] = async el => { await gravarEst({ foco: { ...focoCfg(), [k]: Math.max(1, Number(el.value) || FOCO_PADRAO[k]) } }); P.toast('Pomodoro ajustado.'); };
+
+  P.ganchos.adicionar.push(
+    { r: 'Foco (pomodoro)', i: IC.foco, fn: () => folhaFoco() },
+    { r: 'Páginas lidas', i: IC.livro, fn: () => registrarLeitura() },
+    { r: 'Videoaula', i: IC.video, fn: () => registrarAula() },
+    { r: 'Frase em inglês', i: IC.palavra, fn: () => editarPalavra(null) },
+    { r: 'Estudo sem cronômetro', i: IC.estudos, fn: () => registrarEstudoManual() }
+  );
+
+  Object.assign(P.acoes, {
+    'estudos-aba': d => { aba = d.aba; if (P.S.vista !== 'estudos') P.irPara('estudos'); else P.render(); },
+    'foco-novo': () => folhaFoco(),
+    'foco-ingles': () => iniciarFoco({ trilha: 'ingles', bloco: 20, blocos: 1, titulo: ETAPAS[(ingles().etapa || 1) - 1].nome }),
+    'foco-bloco': d => iniciarFoco({ trilha: d.trilha, bloco: Number(d.bloco), blocos: Number(d.blocos) }),
+    'estudo-manual': () => registrarEstudoManual(),
+    'leitura-registrar': () => registrarLeitura(),
+    'leitura-obra': d => registrarLeitura(d.id),
+    'aula-registrar': () => registrarAula(),
+    'aula-curso': d => registrarAula(d.id),
+    'curso-novo': () => editarCurso(null),
+    'curso-editar': d => editarCurso(P.itens('curso').find(x => x.id === d.id)),
+    'modulo-concluir': d => concluirModulo(d.id),
+    'ir-cursos': () => { aba = 'cursos'; P.irPara('estudos'); },
+    'palavra-nova': () => editarPalavra(null),
+    'palavra-editar': d => editarPalavra(P.itens('palavra').find(x => x.id === d.id)),
+    'ingles-teste': () => registrarTeste(),
+    'ingles-etapa': () => concluirEtapa(),
+    'ingles-aula': async () => { const ig = ingles(), n = ig.etapa || 1; await gravarIngles({ aulas: { ...(ig.aulas || {}), [n]: ((ig.aulas || {})[n] || 0) + 1 } }); P.render(); P.toast('Aula registrada na etapa.'); },
+    'plano-editar': () => editarPlano(),
+    'registro-apagar': async d => { if (await P.confirmar('Apagar este registro?', 'Apagar')) P.apagar('registros', d.id); }
+  });
+})();

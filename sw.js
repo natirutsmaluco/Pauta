@@ -1,7 +1,7 @@
 // PAUTA · service worker
-// Para publicar uma versão nova, mude o número abaixo (pauta-v1 -> pauta-v2).
-const V = 'pauta-v1';
-const SHELL = ['./', './index.html', './app.js', './util.js', './dados.js', './onenote.js', './semente.js', './config.js',
+// Para publicar uma versão nova, mude o número abaixo (pauta-v2 -> pauta-v3).
+const V = 'pauta-v7';
+const SHELL = ['./', './index.html', './app.js', './util.js', './dados.js', './onenote.js', './semente.js', './config.js', './metas.js', './estudos.js', './corpo.js', './carreira.js', './jogo.js',
   './manifest.webmanifest', './icon-192.png', './icon-512.png', './maskable-512.png'];
 
 self.addEventListener('install', e => {

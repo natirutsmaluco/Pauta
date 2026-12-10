@@ -7,7 +7,7 @@
 (function () {
   'use strict';
 
-  const TABELAS = ['areas', 'tarefas', 'eventos', 'bibliografia', 'editais'];
+  const TABELAS = ['areas', 'tarefas', 'eventos', 'bibliografia', 'editais', 'metas', 'itens', 'registros'];
   const uuid = () => (crypto.randomUUID ? crypto.randomUUID()
     : 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, c => {
         const r = Math.random() * 16 | 0; return (c === 'x' ? r : (r & 3 | 8)).toString(16);
@@ -36,7 +36,7 @@
     logado() { return true; }
     async entrar() { return true; }
     async sair() {}
-    async listar(t) { return structuredClone(this.db[t]); }
+    async listar(t, op = {}) { const l = this.db[t] || []; return structuredClone(op.desde ? l.filter(x => !x.data || x.data >= op.desde) : l); }
     async inserir(t, obj) {
       const agora = new Date().toISOString();
       const linha = { id: uuid(), criado_em: agora, atualizado_em: agora, ...obj };
@@ -147,12 +147,13 @@
       return txt ? JSON.parse(txt) : null;
     }
 
-    async listar(t) {
-      const ordem = t === 'areas' ? 'ordem.asc,criado_em.asc' : 'criado_em.asc';
-      // até 5000 linhas por tabela, em páginas de 1000
+    async listar(t, op = {}) {
+      const ordem = (t === 'areas' || t === 'metas') ? 'ordem.asc,criado_em.asc' : 'criado_em.asc';
+      const filtro = op.desde ? `&data=gte.${op.desde}` : '';
+      // em páginas de 1000 linhas
       let todos = [];
-      for (let ini = 0; ini < 5000; ini += 1000) {
-        const parte = await this._req(`/rest/v1/${t}?select=*&order=${ordem}`, { cabecalhos: { Range: `${ini}-${ini + 999}` } });
+      for (let ini = 0; ini < 50000; ini += 1000) {
+        const parte = await this._req(`/rest/v1/${t}?select=*${filtro}&order=${ordem}`, { cabecalhos: { Range: `${ini}-${ini + 999}` } });
         todos = todos.concat(parte || []);
         if (!parte || parte.length < 1000) break;
       }

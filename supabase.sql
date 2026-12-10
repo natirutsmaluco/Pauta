@@ -107,6 +107,46 @@ create table if not exists public.editais (
   atualizado_em timestamptz not null default now()
 );
 
+-- Colunas da versão 2 na bibliografia (leitura e fichamento)
+alter table public.bibliografia add column if not exists total_paginas int;
+alter table public.bibliografia add column if not exists pagina_atual  int;
+alter table public.bibliografia add column if not exists concluido_em  date;
+alter table public.bibliografia add column if not exists fichado_em    date;
+
+-- Metas (diárias, mensais e anuais)
+create table if not exists public.metas (
+  id            uuid primary key default gen_random_uuid(),
+  user_id       uuid not null default auth.uid() references auth.users on delete cascade,
+  periodo       text not null,              -- dia | mes | ano
+  titulo        text not null,
+  ordem         int  not null default 0,
+  ativa         boolean not null default true,
+  dados         jsonb not null default '{}'::jsonb,
+  criado_em     timestamptz not null default now(),
+  atualizado_em timestamptz not null default now()
+);
+
+-- Itens de cada módulo: cursos, candidaturas, publicações, palavras, alimentos, hobbies...
+create table if not exists public.itens (
+  id            uuid primary key default gen_random_uuid(),
+  user_id       uuid not null default auth.uid() references auth.users on delete cascade,
+  tipo          text not null,
+  dados         jsonb not null default '{}'::jsonb,
+  criado_em     timestamptz not null default now(),
+  atualizado_em timestamptz not null default now()
+);
+
+-- Registros do dia a dia: foco, leitura, treino, peso, refeição, aula, metas marcadas...
+create table if not exists public.registros (
+  id            uuid primary key default gen_random_uuid(),
+  user_id       uuid not null default auth.uid() references auth.users on delete cascade,
+  tipo          text not null,
+  data          date not null default current_date,
+  dados         jsonb not null default '{}'::jsonb,
+  criado_em     timestamptz not null default now(),
+  atualizado_em timestamptz not null default now()
+);
+
 -- Preferências que viajam entre aparelhos (ex.: seção do OneNote)
 create table if not exists public.preferencias (
   user_id uuid primary key default auth.uid() references auth.users on delete cascade,
@@ -117,7 +157,7 @@ create table if not exists public.preferencias (
 do $$
 declare t text;
 begin
-  foreach t in array array['areas','tarefas','eventos','bibliografia','editais','preferencias'] loop
+  foreach t in array array['areas','tarefas','eventos','bibliografia','editais','preferencias','metas','itens','registros'] loop
     execute format('alter table public.%I enable row level security', t);
     execute format('drop policy if exists dono on public.%I', t);
     execute format('create policy dono on public.%I for all to authenticated using (user_id = auth.uid()) with check (user_id = auth.uid())', t);
@@ -127,6 +167,8 @@ end $$;
 
 create index if not exists tarefas_user_prazo on public.tarefas (user_id, prazo);
 create index if not exists eventos_user_inicio on public.eventos (user_id, inicio);
+create index if not exists registros_user_data on public.registros (user_id, data);
+create index if not exists itens_user_tipo on public.itens (user_id, tipo);
 
 -- Arquivos (PDFs da bibliografia, edital): pasta privada, uma subpasta por pessoa
 insert into storage.buckets (id, name, public)

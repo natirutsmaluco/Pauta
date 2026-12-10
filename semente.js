@@ -4,22 +4,22 @@ window.SEMENTE = {
   {
    "chave": "trabalho",
    "nome": "Trabalho (principal)",
-   "cor": "#2f6db0"
+   "cor": "#0086C0"
   },
   {
    "chave": "freelas",
    "nome": "Trabalho (freelas)",
-   "cor": "#7a4fb0"
+   "cor": "#A25DDC"
   },
   {
    "chave": "especializacao",
    "nome": "Especialização (Direito do Trabalho)",
-   "cor": "#2e8a5c"
+   "cor": "#00C875"
   },
   {
    "chave": "mestrado",
    "nome": "Projeto de mestrado",
-   "cor": "#b4472f"
+   "cor": "#E2445C"
   }
  ],
  "tarefas": [

@@ -1,13 +1,13 @@
 {
   "name": "Pauta",
   "short_name": "Pauta",
-  "description": "Tarefas, calendário, cronogramas, bibliografia e edital, sincronizados entre celular e computador.",
+  "description": "Metas, tarefas, estudos, treinos e agenda, sincronizados entre celular e computador.",
   "lang": "pt-BR",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
-  "background_color": "#f6f3ec",
-  "theme_color": "#1b2a3a",
+  "background_color": "#F5F6F8",
+  "theme_color": "#8E1B3A",
   "icons": [
     { "src": "icon-192.png", "sizes": "192x192", "type": "image/png" },
     { "src": "icon-512.png", "sizes": "512x512", "type": "image/png" },
@@ -16,6 +16,7 @@
   "shortcuts": [
     { "name": "Hoje", "url": "./#hoje" },
     { "name": "Calendário", "url": "./#calendario" },
-    { "name": "Bibliografia", "url": "./#bibliografia" }
+    { "name": "Estudos", "url": "./#estudos" },
+    { "name": "Metas", "url": "./#metas" }
   ]
 }

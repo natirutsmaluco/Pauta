@@ -16,6 +16,7 @@
   const svg = p => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${p}</svg>`;
   const IC = {
     hoje: svg('<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>'),
+    progresso: svg('<path d="M8 4h8v5a4 4 0 0 1-8 0zM8 6H4.5a3 3 0 0 0 3.5 4M16 6h3.5a3 3 0 0 1-3.5 4M12 13v4M8.5 21h7M9.5 17h5v4h-5z"/>'),
     calendario: svg('<rect x="3" y="4.5" width="18" height="16.5" rx="2.5"/><path d="M3 9.5h18M8 2.5v4M16 2.5v4"/>'),
     pendencias: svg('<path d="M9 6h11M9 12h11M9 18h11"/><path d="M3.5 6l1.5 1.5L7.5 5M3.5 12l1.5 1.5L7.5 11M3.5 18l1.5 1.5L7.5 17"/>'),
     bibliografia: svg('<path d="M4 19.5V5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2.5Z"/><path d="M6 19h13v2.5H6"/><path d="M9 7h6"/>'),
@@ -26,15 +27,31 @@
     prox: svg('<path d="M9 18l6-6-6-6"/>'),
     arquivo: svg('<path d="M14 2.5H6.5a2 2 0 0 0-2 2v15a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2V8Z"/><path d="M14 2.5V8h5.5"/>'),
     nota: svg('<path d="M4 4h12l4 4v12H4z"/><path d="M8 10h8M8 14h8M8 18h5"/>'),
-    sino: svg('<path d="M6 8a6 6 0 1 1 12 0c0 7 3 8 3 8H3s3-1 3-8"/><path d="M10 20a2 2 0 0 0 4 0"/>')
+    sino: svg('<path d="M6 8a6 6 0 1 1 12 0c0 7 3 8 3 8H3s3-1 3-8"/><path d="M10 20a2 2 0 0 0 4 0"/>'),
+    metas: svg('<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.5"/>'),
+    estudos: svg('<path d="M2 8l10-5 10 5-10 5Z"/><path d="M6 10.5V16c0 1.5 2.7 3 6 3s6-1.5 6-3v-5.5"/>'),
+    corpo: svg('<path d="M6.5 6.5v11M17.5 6.5v11M3.5 9v6M20.5 9v6M6.5 12h11"/>'),
+    carreira: svg('<rect x="3" y="7" width="18" height="13" rx="2.5"/><path d="M9 7V5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2M3 12.5h18"/>'),
+    menu: svg('<circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/>'),
+    foco: svg('<circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2.5M9 2h6"/>'),
+    peso: svg('<rect x="3" y="4" width="18" height="16" rx="4"/><path d="M8 9a4 4 0 0 1 8 0M12 9l1.5-2"/>'),
+    prato: svg('<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="4"/>'),
+    livro: svg('<path d="M3 5.5A2.5 2.5 0 0 1 5.5 3H11v17H5.5A2.5 2.5 0 0 0 3 22.5Z"/><path d="M21 5.5A2.5 2.5 0 0 0 18.5 3H13v17h5.5A2.5 2.5 0 0 1 21 22.5Z"/>'),
+    video: svg('<rect x="3" y="5" width="14" height="14" rx="2.5"/><path d="M17 10l4-2.5v9L17 14"/>'),
+    envio: svg('<path d="M22 2 11 13"/><path d="M22 2 15 22l-4-9-9-4Z"/>'),
+    palavra: svg('<path d="M4 7V5h16v2M9 19h6M12 5v14"/>')
   };
+  // [id, rótulo, aparece na barra do celular]
+  const COR_VISTA = { progresso: '#8E1B3A', hoje: '#FDAB3D', metas: '#00C875', calendario: '#579BFC', pendencias: '#A25DDC', estudos: '#6161FF', corpo: '#E2445C', carreira: '#00A9A5', bibliografia: '#FF158A', edital: '#0086C0', ajustes: '#676879' };
   const VISTAS = [
-    ['hoje', 'Hoje'], ['calendario', 'Calendário'], ['pendencias', 'Pendências'],
-    ['bibliografia', 'Bibliografia'], ['edital', 'Edital'], ['ajustes', 'Ajustes']
+    ['hoje', 'Hoje', true], ['progresso', 'Progresso', false], ['metas', 'Metas', false], ['calendario', 'Agenda', true], ['pendencias', 'Pendências', false],
+    ['estudos', 'Estudos', true], ['corpo', 'Corpo', false], ['carreira', 'Carreira', false],
+    ['bibliografia', 'Bibliografia', false], ['edital', 'Edital', false], ['ajustes', 'Ajustes', false]
   ];
 
+  const P = { versao: 0, vistas: {}, acoes: {}, prefsCampo: {}, ganchos: { hojeTopo: [], hojeCartoes: [], ajustes: [], adicionar: [], semente: [], aoCarregar: [], aposGravar: [], aoRender: [], nav: [] } };
   const S = {
-    db: null, areas: [], tarefas: [], eventos: [], bibliografia: [], editais: [], prefs: {},
+    db: null, areas: [], tarefas: [], eventos: [], bibliografia: [], editais: [], metas: [], itens: [], registros: [], prefs: {},
     vista: 'hoje', mapa: new Map(), carregadoEm: 0,
     cal: { modo: 'mes', ref: new Date(), area: 'todas' },
     pend: { busca: '', area: 'todas', status: 'abertas', agrupar: 'area' },
@@ -56,7 +73,8 @@
       else b.onclick = () => { el.remove(); op.fn && op.fn(); };
       el.appendChild(b);
     }
-    $('#toast').appendChild(el);
+    const caixa = $('#toast'); while (caixa.children.length >= 3) caixa.firstElementChild.remove();
+    caixa.appendChild(el);
     setTimeout(() => el.remove(), op.duracao || (op.tipo === 'erro' ? 8000 : 4500));
   }
 
@@ -121,10 +139,13 @@
   async function carregar(silencioso) {
     try {
       if (!silencioso) sinc('salvando');
-      const [areas, tarefas, eventos, bibliografia, editais, prefs] = await Promise.all([
+      const desde = `${new Date().getFullYear() - 1}-01-01`;
+      const [areas, tarefas, eventos, bibliografia, editais, prefs, metas, itens, registros] = await Promise.all([
         S.db.listar('areas'), S.db.listar('tarefas'), S.db.listar('eventos'),
-        S.db.listar('bibliografia'), S.db.listar('editais'), S.db.lerPrefs()]);
-      Object.assign(S, { areas, tarefas, eventos, bibliografia, editais, prefs, carregadoEm: Date.now() });
+        S.db.listar('bibliografia'), S.db.listar('editais'), S.db.lerPrefs(),
+        S.db.listar('metas'), S.db.listar('itens'), S.db.listar('registros', { desde })]);
+      Object.assign(S, { areas, tarefas, eventos, bibliografia, editais, prefs, metas, itens, registros, carregadoEm: Date.now() });
+      P.versao++;
       sinc('ok');
       return true;
     } catch (e) {
@@ -140,12 +161,12 @@
       let linha;
       if (id) { linha = await S.db.atualizar(tabela, id, dados); S[tabela] = S[tabela].map(x => x.id === id ? linha : x); }
       else { linha = await S.db.inserir(tabela, dados); S[tabela].push(linha); }
-      sinc('ok'); render(); return linha;
+      sinc('ok'); P.versao++; render(); P.ganchos.aposGravar.forEach(f => f()); return linha;
     } catch (e) { sinc('erro'); throw e; }
   }
   async function apagar(tabela, id) {
     sinc('salvando');
-    try { await S.db.remover(tabela, id); S[tabela] = S[tabela].filter(x => x.id !== id); sinc('ok'); render(); }
+    try { await S.db.remover(tabela, id); S[tabela] = S[tabela].filter(x => x.id !== id); sinc('ok'); P.versao++; render(); P.ganchos.aposGravar.forEach(f => f()); }
     catch (e) { sinc('erro'); toast(e.message, 'erro'); }
   }
   async function gravarPrefs(patch) {
@@ -168,7 +189,7 @@
       }
     }
     for (const ed of S.editais) for (const dt of (ed.datas || [])) if (dt.data)
-      add(dt.data, { tipo: 'edital', id: ed.id, titulo: 'Edital: ' + dt.rotulo, hora: '', cor: ed.area_id ? corDe(ed.area_id) : '#b4472f', area: ed.area_id, estimada: dt.estimada });
+      add(dt.data, { tipo: 'edital', id: ed.id, titulo: 'Edital: ' + dt.rotulo, hora: '', cor: ed.area_id ? corDe(ed.area_id) : '#E2445C', area: ed.area_id, estimada: dt.estimada });
     for (const lista of m.values()) lista.sort((a, b) => (a.hora || '').localeCompare(b.hora || '') || (a.tipo === 'tarefa') - (b.tipo === 'tarefa'));
     S.mapa = m;
   }
@@ -186,13 +207,13 @@
     const a = areaDe(t.area_id), feito = t.status === 'Feito';
     const atrasada = !feito && t.prazo && t.prazo < D.hoje();
     const prazo = t.prazo ? `<span class="${atrasada ? 'atrasada' : ''}">${atrasada ? 'atrasada · ' : ''}${D.relativo(t.prazo)}${t.hora ? ' às ' + D.hora(t.hora) : ''}</span>` : '<span>sem prazo</span>';
-    return `<div class="item tarefa${feito ? ' feito' : ''}" data-abrir="tarefa:${t.id}" tabindex="0">
+    return `<div class="item tarefa${feito ? ' feito' : ''}" data-abrir="tarefa:${t.id}" tabindex="0" style="--c:${a.cor}">
       <button class="check" type="button" data-acao="alternar" data-id="${t.id}" aria-pressed="${feito}" aria-label="${feito ? 'Reabrir' : 'Concluir'}: ${esc(t.titulo)}"></button>
       <div class="corpo"><div class="titulo">${esc(t.titulo)}</div>
       <div class="meta"><span class="ponto" style="--c:${a.cor}"></span>${esc(a.nome)} · ${prazo}
-        ${t.status === 'Em andamento' || t.status === 'Adiado' ? `· <span class="pilula${t.status === 'Adiado' ? ' aviso' : ''}">${t.status}</span>` : ''}
         ${t.lembrete && !feito ? `· <span title="Lembrete">${IC.sino.replace('<svg', '<svg style="width:13px;height:13px;vertical-align:-2px"')} ${D.curta(t.lembrete)} ${t.lembrete.slice(11, 16)}</span>` : ''}
-        ${t.cronograma ? `· ${esc(t.cronograma)}` : ''}</div></div></div>`;
+        ${t.cronograma ? `· ${esc(t.cronograma)}` : ''}</div></div>
+      <span class="status ${feito ? 's-ok' : atrasada ? 's-atraso' : t.status === 'Em andamento' ? 's-and' : t.status === 'Adiado' ? 's-adiado' : 's-fazer'}">${feito ? 'Feito' : atrasada ? 'Atrasada' : t.status === 'Em andamento' ? 'Andamento' : t.status}</span></div>`;
   }
 
   function linhaEvento(e, iso) {
@@ -224,7 +245,13 @@
     datas.sort((a, b) => a.data.localeCompare(b.data));
     const lista = (arr, f, vazio) => arr.length ? `<div class="lista">${arr.map(f).join('')}</div>` : `<p class="vazio">${vazio}</p>`;
 
-    return topo('Hoje', capital(D.longa(new Date())), `<button class="btn" data-acao="novo-evento">${IC.mais} Compromisso</button>`) + `
+    const hora = new Date().getHours();
+    const saud = hora < 12 ? 'Bom dia' : hora < 18 ? 'Boa tarde' : 'Boa noite';
+    const nome = S.prefs.nome ? ', ' + esc(S.prefs.nome) : '';
+    return topo(`${saud}${nome}`, capital(D.longa(new Date())), `<button class="btn" data-acao="novo-evento">${IC.mais} Compromisso</button><button class="btn primario" data-acao="foco-novo">${IC.foco} Começar foco</button>`) +
+      P.ganchos.hojeTopo.map(f => f()).join('') + `
+      <div class="colunas" style="margin-bottom:16px">${P.ganchos.hojeCartoes.map(f => f()).join('')}</div>
+      <h2 style="font-size:1.15rem;margin:22px 0 12px">Tarefas e agenda</h2>
       <form class="rapido" data-form="rapido" aria-label="Adicionar tarefa rápida">
         <input type="text" name="titulo" placeholder="Nova tarefa…" aria-label="Nova tarefa" required>
         <select name="area_id" aria-label="Área">${opcoesAreas(primeiraArea())}</select>
@@ -241,7 +268,7 @@
           ${lista(prox, linhaTarefa, evProx.length ? '' : 'Semana livre de prazos.')}</section>
         ${adiante.length ? `<section class="cartao"><h2>Mais adiante</h2>${lista(adiante, linhaTarefa)}</section>` : ''}
         ${datas.length ? `<section class="cartao"><h2>Edital: próximas datas</h2><div class="lista">${datas.slice(0, 5).map(d => `
-          <div class="item" data-ir="edital"><span class="marcador" style="--c:${d.ed.area_id ? corDe(d.ed.area_id) : '#b4472f'}"></span><div class="corpo"><div class="titulo">${esc(d.rotulo)}</div>
+          <div class="item" data-ir="edital"><span class="marcador" style="--c:${d.ed.area_id ? corDe(d.ed.area_id) : '#E2445C'}"></span><div class="corpo"><div class="titulo">${esc(d.rotulo)}</div>
           <div class="meta">${D.curta(d.data)} · ${D.relativo(d.data)}${d.estimada ? ' · <span class="pilula aviso">estimada</span>' : ''}</div></div></div>`).join('')}</div></section>` : ''}
         <section class="cartao"><h2>Por área</h2><div class="chips">${S.areas.map(a => {
           const n = abertas.filter(t => t.area_id === a.id).length;
@@ -474,7 +501,9 @@
       </section>
 
       <section class="cartao"><h2>Aparência</h2>
-        <label class="campo"><span>Tema</span><select data-aparencia="tema">${[['auto', 'Automático (do sistema)'], ['claro', 'Claro'], ['escuro', 'Escuro']].map(([v, r]) => `<option value="${v}"${ap.tema === v ? ' selected' : ''}>${r}</option>`).join('')}</select></label>
+        <label class="campo"><span>Como o app chama você</span><input type="text" data-pref="nome" value="${esc(S.prefs.nome || '')}" placeholder="seu nome"></label>
+        <label class="campo" style="margin-top:12px"><span>Tema</span><select data-aparencia="tema">${[['claro', 'Claro'], ['escuro', 'Escuro'], ['auto', 'Automático (do sistema)']].map(([v, r]) => `<option value="${v}"${(ap.tema || 'claro') === v ? ' selected' : ''}>${r}</option>`).join('')}</select></label>
+        <div class="campo" style="margin-top:12px"><span>Cor do app</span><div class="paletas" role="radiogroup" aria-label="Cor do app">${PALETAS.map(([v, r, c]) => `<button type="button" class="paleta-op" role="radio" aria-checked="${(ap.paleta || 'bordo') === v}" data-paleta="${v}" style="--pc:${c}"><i></i>${r}</button>`).join('')}</div></div>
         <label style="display:flex;gap:8px;align-items:center;margin-top:12px"><input type="checkbox" data-aparencia="texto"${ap.texto === 'grande' ? ' checked' : ''}> Texto maior</label>
         <label style="display:flex;gap:8px;align-items:center;margin-top:8px"><input type="checkbox" data-aparencia="movimento"${ap.movimento === 'reduzido' ? ' checked' : ''}> Reduzir animações</label>
         <p class="vazio">Valem só para este aparelho.</p>
@@ -508,6 +537,7 @@
           <textarea data-pref="topicos" rows="4">${esc((on.topicos || TOPICOS_PADRAO).join('\n'))}</textarea></label>` : ''}
       </section>
 
+      ${P.ganchos.ajustes.map(f => f()).join('')}
       <section class="cartao"><h2>Integrações e cópias</h2>
         <div class="lista">
           <div class="item" data-acao="exportar-ics"><div class="corpo"><div class="titulo">Agenda completa (.ics)</div><div class="meta">Prazos, compromissos, lembretes e datas de edital, para importar no Google Agenda, Outlook ou no calendário do celular.</div></div></div>
@@ -646,6 +676,8 @@
       corpo: `
         <div class="lado"><label class="campo"><span>Tipo</span><select name="tipo">${Object.entries(TIPOS_BIB).map(([k, v]) => `<option value="${k}"${o.tipo === k ? ' selected' : ''}>${v}</option>`).join('')}</select></label>
           <label class="campo"><span>Situação de leitura</span><select name="status">${opcoes(STATUS_BIB, o.status)}</select></label></div>
+        <div class="lado"><label class="campo"><span>Total de páginas</span><input type="number" min="0" name="total_paginas" value="${o.total_paginas ?? ''}"></label>
+          <label class="campo"><span>Página atual</span><input type="number" min="0" name="pagina_atual" value="${o.pagina_atual ?? ''}"></label></div>
         <div class="lado" id="campos-bib">${campos}</div>
         <details${o.referencia_livre ? ' open' : ''}><summary style="cursor:pointer;color:var(--suave);font-size:.9rem">Referência pronta (opcional)</summary>
           <label class="campo" style="margin-top:8px"><span>Usada como está quando não há título preenchido</span><textarea name="referencia_livre" rows="3">${esc(o.referencia_livre || '')}</textarea></label></details>
@@ -691,6 +723,11 @@
           tags: f.elements.tags.value, notas: f.elements.notas.value, referencia_livre: f.elements.referencia_livre.value,
           onenote_url: f.elements.onenote_url.value, onenote_web_url: f.elements.onenote_web_url.value };
         $$('#campos-bib .campo', f).filter(c => c.style.display !== 'none').forEach(c => { const i = c.querySelector('input'); v[i.dataset.nome] = i.value; });
+        v.total_paginas = f.elements.total_paginas.value === '' ? null : Number(f.elements.total_paginas.value);
+        v.pagina_atual = f.elements.pagina_atual.value === '' ? null : Number(f.elements.pagina_atual.value);
+        if ((v.status === 'Lido' || v.status === 'Fichado') && !o.concluido_em) v.concluido_em = D.hoje();
+        if (v.status === 'Fichado' && !o.fichado_em) v.fichado_em = D.hoje();
+        if (v.status === 'A ler' || v.status === 'Lendo') { v.concluido_em = null; v.fichado_em = null; }
         vazioParaNulo(v);
         if (!v.titulo && !v.referencia_livre) throw new Error('Preencha o título ou a referência pronta.');
         const arq = f.elements.arquivo.files[0];
@@ -800,7 +837,7 @@
     const autor = (o.autores || '').split(';')[0].split(',')[0].trim().toUpperCase();
     let tit = o.titulo || '';
     if (!tit && o.referencia_livre) {
-      const resto = o.referencia_livre.replace(/^.+?\.\s+(?=[A-ZÀ-Ý][a-zà-ÿ])/, '');
+      const resto = o.referencia_livre.replace(/^.+?\.\s+(?=[A-ZÀ-Ý0-9"“](?:[a-zà-ÿ]|\s))/, '');
       tit = resto.split(/(?<=[?!])\s|\.\s/)[0].slice(0, 90);
     }
     return `Fichamento · ${autor ? autor + ' ' : ''}${o.ano ? '(' + o.ano + ') ' : ''}${tit}`.trim();
@@ -908,14 +945,16 @@
   // ------------------------------------------------------------------
   // aparência (por aparelho)
   // ------------------------------------------------------------------
+  const PALETAS = [['bordo', 'Bordô', '#8E1B3A'], ['vinho', 'Vinho', '#5B1A3A'], ['terracota', 'Terracota', '#B5431F'], ['azul', 'Azul', '#0073EA'], ['roxo', 'Roxo', '#6C3FD1'], ['verde', 'Verde', '#0B7A55'], ['grafite', 'Grafite', '#2F3140']];
   function aparencia() { try { return JSON.parse(localStorage.getItem('pauta.aparencia')) || {}; } catch { return {}; } }
   function aplicarAparencia(p = aparencia()) {
     const h = document.documentElement;
-    h.dataset.tema = p.tema || 'auto';
+    const t = p.tema || 'claro';
+    h.dataset.tema = t === 'auto' ? (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'escuro' : 'claro') : t;
     h.dataset.texto = p.texto || '';
+    h.dataset.paleta = p.paleta || 'bordo';
     h.dataset.movimento = p.movimento || (window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'reduzido' : '');
-    const escuro = p.tema === 'escuro' || (p.tema !== 'claro' && window.matchMedia('(prefers-color-scheme: dark)').matches);
-    $('meta[name=theme-color]').content = escuro ? '#12171d' : '#1b2a3a';
+    $('meta[name=theme-color]').content = h.dataset.tema === 'escuro' ? '#17151A' : (PALETAS.find(x => x[0] === h.dataset.paleta) || PALETAS[0])[2];
   }
 
   // ------------------------------------------------------------------
@@ -956,7 +995,8 @@
         <p>Quer começar com o que já está pronto?</p>
         <label style="display:flex;gap:8px"><input type="checkbox" name="cron" checked> Cronograma para a seleção de mestrado 2028 e do TCC (${SM.tarefas.length} tarefas, de dezembro de 2026 a novembro de 2027)</label>
         <label style="display:flex;gap:8px"><input type="checkbox" name="edital" checked> Edital do mestrado, espelhando o de 2027 (com datas estimadas para 2028)</label>
-        <label style="display:flex;gap:8px"><input type="checkbox" name="refs" checked> Bibliografia do projeto de mestrado (${SM.referencias.length} referências)</label>`,
+        <label style="display:flex;gap:8px"><input type="checkbox" name="refs" checked> Bibliografia do projeto de mestrado (${SM.referencias.length} referências)</label>
+        <label style="display:flex;gap:8px"><input type="checkbox" name="rotina" checked> Metas (diárias, mensais e 2027), plano de estudos, inglês pelo curso do Mairo Vergara, treinos e alimentação</label>`,
       rodape: `<button class="btn primario" value="ok">Começar</button>`,
       aoEnviar: async f => {
         sinc('salvando');
@@ -966,10 +1006,29 @@
           if (f.elements.cron.checked) await S.db.inserirVarios('tarefas', SM.tarefas.map(t => ({ titulo: t.titulo, prazo: t.prazo, entregavel: t.entregavel, cronograma: t.cronograma, notas: t.notas, status: 'A fazer', area_id: id[t.area] })));
           if (f.elements.edital.checked) await S.db.inserir('editais', { ...SM.edital, area_id: id.mestrado });
           if (f.elements.refs.checked) await S.db.inserirVarios('bibliografia', U.lerReferencias(SM.referencias.join('\n\n')).map(r => vazioParaNulo({ ...r, area_id: id.mestrado, status: 'A ler', tags: 'projeto 2027' })));
+          if (f.elements.rotina.checked) for (const g of P.ganchos.semente) await g(id);
           await carregar(); render(); toast('Tudo pronto.');
         } catch (e) { sinc('erro'); throw e; }
       }
     });
+  }
+
+  // quem já usava a versão 1: oferece as novidades uma vez
+  function novidades() {
+    dialogo({
+      titulo: 'Novidades da Pauta',
+      corpo: `<p>Esta versão traz <b>metas</b> diárias, mensais e de 2027 com checklist na tela inicial, <b>pomodoro</b> e plano de estudos, <b>inglês</b> pelo curso do Mairo Vergara, <b>treinos</b>, peso e alimentação, e <b>currículos</b> e publicações.</p>
+        <p>Posso criar tudo já configurado com as suas metas? Dá para ajustar depois.</p>`,
+      rodape: `<button class="btn" type="button" data-fechar>Agora não</button><button class="btn primario" value="ok">Criar</button>`,
+      aoEnviar: async () => {
+        sinc('salvando');
+        const id = {};
+        for (const a of S.areas) { if (/mestrado/i.test(a.nome)) id.mestrado = a.id; if (/especializa/i.test(a.nome)) id.especializacao = a.id; if (/principal/i.test(a.nome)) id.trabalho = a.id; }
+        try { for (const g of P.ganchos.semente) await g(id); await carregar(); render(); toast('Pronto. Suas metas estão na tela inicial.'); }
+        catch (e) { sinc('erro'); throw e; }
+      }
+    });
+    $('#dlg').addEventListener('close', () => { gravarPrefs({ novidadesV2: true }); }, { once: true });
   }
 
   // ------------------------------------------------------------------
@@ -977,19 +1036,42 @@
   // ------------------------------------------------------------------
   function renderNav() {
     const nav = $('#nav');
-    nav.innerHTML = `<div class="marca"><img src="icon-192.png" alt=""> <span>Pauta</span></div>` +
-      VISTAS.map(([v, r]) => `<button class="nav-btn" data-vista="${v}"${S.vista === v ? ' aria-current="page"' : ''}>${IC[v]}<span>${r}</span></button>`).join('') +
-      `<div class="nav-rodape"><span class="sinc" data-estado="ok"></span></div>`;
+    let h = `<div class="marca"><img src="icon-192.png" alt=""> <span>Pauta</span></div>
+      <button class="btn primario so-desktop-add" data-acao="adicionar" style="margin:0 4px 10px">${IC.mais} Adicionar</button>
+      <button type="button" class="nav-nivel oculto" id="nav-nivel" data-acao="ir-conquistas"></button>`;
+    for (const [v, r, movel] of VISTAS) {
+      h += `<button class="nav-btn${movel ? '' : ' so-desktop'}" data-vista="${v}"${S.vista === v ? ' aria-current="page"' : ''}><span class="nav-ic" style="--c:${COR_VISTA[v] || '#676879'}">${IC[v]}</span><span>${r}</span></button>`;
+      if (v === 'calendario') h += `<button class="nav-add" data-acao="adicionar" aria-label="Adicionar">${IC.mais}</button>`;
+    }
+    h += `<button class="nav-btn nav-mais" data-acao="mais"><span class="nav-ic" style="--c:#676879">${IC.menu}</span><span>Mais</span></button>
+      <div class="nav-rodape"><span class="sinc" data-estado="ok"></span></div>`;
+    nav.innerHTML = h;
     sinc(S.db.modo === 'demo' ? 'demo' : 'ok');
+  }
+  function folhaMais() {
+    dialogo({ titulo: 'Seções', corpo: `<div class="atalhos">${VISTAS.map(([v, r]) => `<button type="button" class="atalho" data-ir-vista="${v}">${IC[v]}${r}</button>`).join('')}</div>`,
+      aoAbrir: f => f.querySelectorAll('[data-ir-vista]').forEach(b => b.onclick = () => { $('#dlg').close(); irPara(b.dataset.irVista); }) });
+  }
+  function folhaAdicionar() {
+    const op = [
+      { id: 'tarefa', r: 'Tarefa', i: IC.pendencias, fn: () => editarTarefa(null) },
+      { id: 'evento', r: 'Compromisso', i: IC.calendario, fn: () => editarEvento(null) },
+      ...P.ganchos.adicionar,
+      { id: 'obra', r: 'Obra na bibliografia', i: IC.bibliografia, fn: () => editarObra(null) }
+    ];
+    dialogo({ titulo: 'Adicionar', corpo: `<div class="atalhos">${op.map((o, k) => `<button type="button" class="atalho" data-k="${k}">${o.i}${esc(o.r)}</button>`).join('')}</div>`,
+      aoAbrir: f => f.querySelectorAll('[data-k]').forEach(b => b.onclick = () => { $('#dlg').close(); op[+b.dataset.k].fn(); }) });
   }
   function render() {
     montarMapa();
-    const v = { hoje: vHoje, calendario: vCalendario, pendencias: vPendencias, bibliografia: vBibliografia, edital: vEdital, ajustes: vAjustes }[S.vista] || vHoje;
+    document.documentElement.dataset.modo = P.modoDoDia ? P.modoDoDia() : 'normal';
+    const v = { hoje: vHoje, calendario: vCalendario, pendencias: vPendencias, bibliografia: vBibliografia, edital: vEdital, ajustes: vAjustes, ...P.vistas }[S.vista] || vHoje;
     const main = $('#main');
     const foco = document.activeElement && document.activeElement.dataset && document.activeElement.dataset.filtro;
     const pos = foco ? document.activeElement.selectionStart : null;
     main.innerHTML = v();
     $$('.nav-btn').forEach(b => b.dataset.vista === S.vista ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'));
+    P.ganchos.aoRender.forEach(f => f());
     if (foco) { const el = main.querySelector(`[data-filtro="${foco}"]`); if (el) { el.focus(); if (pos != null && el.setSelectionRange) try { el.setSelectionRange(pos, pos); } catch {} } }
   }
   function irPara(vista) {
@@ -998,7 +1080,7 @@
 
   function ligarEventos() {
     window.addEventListener('hashchange', () => { S.vista = (location.hash.slice(1) || 'hoje'); render(); $('#main').focus({ preventScroll: true }); window.scrollTo(0, 0); });
-    $('#nav').addEventListener('click', ev => { const b = ev.target.closest('[data-vista]'); if (b) irPara(b.dataset.vista); });
+    $('#nav').addEventListener('click', ev => { const b = ev.target.closest('[data-vista]'); if (b) return irPara(b.dataset.vista); const a = ev.target.closest('[data-acao]'); if (a) acao(a.dataset.acao, a.dataset, a); });
 
     const main = $('#main');
     main.addEventListener('click', async ev => {
@@ -1007,6 +1089,8 @@
       const ir = ev.target.closest('[data-ir]');
       if (ev.target.closest('a[href]')) return;
       // um botão dentro de um item tem prioridade; um item dentro de um dia do calendário também
+      const pl = ev.target.closest('.paleta-op');
+      if (pl) { const p = aparencia(); p.paleta = pl.dataset.paleta; localStorage.setItem('pauta.aparencia', JSON.stringify(p)); aplicarAparencia(p); return render(); }
       if (ac && (!ab || ab.contains(ac))) { ev.preventDefault(); return acao(ac.dataset.acao, ac.dataset, ac); }
       if (ab) { const [tipo, id] = ab.dataset.abrir.split(':'); return abrir(tipo, id); }
       if (ir) irPara(ir.dataset.ir);
@@ -1051,6 +1135,8 @@
         try { await gravar('areas', patch, id); } catch (e) { toast(e.message, 'erro'); }
         return;
       }
+      if (el.dataset.pref === 'nome') { await gravarPrefs({ nome: el.value.trim() }); render(); return; }
+      if (el.dataset.pref && P.prefsCampo[el.dataset.pref]) return P.prefsCampo[el.dataset.pref](el);
       if (el.dataset.pref === 'topicos') {
         const topicos = el.value.split('\n').map(s => s.trim()).filter(Boolean);
         await gravarPrefs({ onenote: { ...(S.prefs.onenote || {}), topicos } }); toast('Modelo de fichamento salvo.');
@@ -1145,6 +1231,9 @@
       case 'backup': return baixar(`pauta-copia-${D.hoje()}.json`, JSON.stringify({ app: 'Pauta', versao: VERSAO, exportado_em: new Date().toISOString(),
         areas: S.areas, tarefas: S.tarefas, eventos: S.eventos, bibliografia: S.bibliografia, editais: S.editais, prefs: S.prefs }, null, 1), 'application/json');
       case 'restaurar': return $('#arquivo-oculto').click();
+      case 'adicionar': return folhaAdicionar();
+      case 'mais': return folhaMais();
+      default: if (P.acoes[nome]) return P.acoes[nome](d, el);
     }
   }
 
@@ -1161,6 +1250,8 @@
     if (!await carregar()) { render(); return; }
     render();
     if (!S.areas.length) boasVindas();
+    else if (!S.metas.length && !S.prefs.novidadesV2) novidades();
+    P.ganchos.aoCarregar.forEach(f => f());
     setInterval(verificarLembretes, 60000); setTimeout(verificarLembretes, 3000);
     if (retorno && retorno.ok) { toast('OneNote conectado.'); retomar(retorno.acao); }
   }
@@ -1187,5 +1278,13 @@
   }
 
   window.addEventListener('DOMContentLoaded', iniciar);
-  window.Pauta = { S, render }; // para testes no console
+  // ---------- API para os módulos (metas, estudos, corpo, carreira) ----------
+  const itens = tipo => S.itens.filter(i => i.tipo === tipo);
+  const salvarItem = (tipo, dados, id) => gravar('itens', { tipo, dados }, id);
+  const registros = (tipo, filtro) => S.registros.filter(r => r.tipo === tipo && (!filtro || filtro(r)));
+  const registrar = (tipo, data, dados, id) => gravar('registros', { tipo, data: data || D.hoje(), dados: dados || {} }, id);
+  Object.assign(P, { S, D, U, esc, $, $$, IC, svg, VISTAS, toast, sinc, dialogo, confirmar, gravar, apagar, gravarPrefs, carregar, render, irPara,
+    areaDe, corDe, opcoes, opcoesAreas, vazioParaNulo, topo, baixar, capital, itens, salvarItem, registros, registrar,
+    editarTarefa, editarEvento, editarObra, linhaTarefa, porPrazo, avisar });
+  window.Pauta = P;
 })();

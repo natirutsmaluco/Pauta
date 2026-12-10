@@ -1,34 +1,109 @@
-PAUTA (v1.0)
-Tarefas, calendário, pendências e cronogramas, bibliografia com arquivos e edital
+PAUTA (v2.1)
+Metas, tarefas, estudos, treinos, alimentação, carreira, bibliografia e edital
 do mestrado. Os dados ficam on-line, então o celular e o computador veem a mesma coisa.
 
-O QUE O APP FAZ
-- Áreas: Trabalho (principal), Trabalho (freelas), Especialização (Direito do
-  Trabalho) e Projeto de mestrado. Dá para renomear, recolorir e criar outras.
-- Hoje: o que está atrasado, o que vence hoje, os próximos 7 dias, o que vem depois
-  e as próximas datas do edital. Tem campo para adicionar tarefa rápida.
-- Calendário: por dia, semana, mês e ano, com tarefas (pelo prazo), compromissos
-  e datas do edital, com filtro por área.
-- Pendências e cronogramas: lista filtrável, agrupada por área, por mês (o
-  cronograma, com barra de progresso) ou por cronograma ou etapa (ex.: "Seleção
-  2028", "TCC", "Cliente X").
-- Lembretes: cada tarefa ou compromisso pode ter data e hora de aviso.
-- Bibliografia: obras com referência ABNT montada automaticamente, situação de
-  leitura (a ler, lendo, lido, fichado), etiquetas, o arquivo anexado (PDF etc.)
-  e a página de fichamento no OneNote. Aceita colar uma lista de referências.
-- Edital: espaço para o edital do mestrado. Por enquanto ele espelha o de 2027,
-  com as datas de 2028 estimadas. Quando o oficial sair, mude a situação para
-  "Edital oficial" e corrija os campos.
-- Integrações:
-  - OneNote: cria a página de fichamento no seu caderno.
-  - Google Agenda e Outlook: em cada tarefa ou compromisso.
-  - Agenda completa em .ics.
-  - Planilhas .csv de tarefas e de bibliografia.
-  - Cópia de segurança em .json.
-- Tema claro, escuro ou automático, texto maior e opção de reduzir animações.
+NOVO NA 2.1
+- Visual novo, colorido e no estilo de quadro de tarefas:
+  - a cor base é bordô;
+  - em Ajustes > Aparência > Cor do app dá para trocar por Vinho, Terracota,
+    Azul, Roxo, Verde ou Grafite (vale para o aparelho);
+  - cada seção do menu tem o seu ícone colorido;
+  - as metas e as tarefas mostram etiquetas de situação (Feito, Andamento,
+    A fazer, Atrasada) e a cor da área na lateral.
+- As cores das quatro áreas que vieram prontas passam sozinhas para a paleta
+  nova. Áreas com cores escolhidas por você ficam como estão.
+- Jogo:
+  - Tudo o que você registra rende XP: metas, foco, páginas, aulas, treinos,
+    pesagens, currículos, textos e assim por diante.
+  - Cada nível pede mais XP que o anterior (o nível N começa em
+    100 × N × (N − 1) XP).
+  - Títulos, por nível:
+    - 1 a 5: Estágio 1º Ano a Estágio 5º Ano;
+    - 6 a 8: Júnior I, II e III;
+    - 9 a 11: Pleno I, II e III;
+    - 12 a 14: Sênior I, II e III;
+    - 15 a 19: Especialista;
+    - 20 a 25: Pesquisa;
+    - 26 a 32: Mestrado;
+    - 33 a 40: Doutorado;
+    - 41 em diante: Cátedra.
+  - A sequência conta os dias perfeitos seguidos (todas as metas diárias
+    cumpridas). Folga não quebra a sequência.
+  - São 134 conquistas, cada uma com o nome de um revolucionário e uma frase
+    dele, ou uma obra de referência quando não há frase segura. A frase
+    aparece quando você conquista.
+  - Há quatro tipos de conquista:
+    - de caminho;
+    - de meta de 2027;
+    - superconquistas, para quando você passa do planejado;
+    - a conquista suprema, Karl Marx, por cumprir todas as metas de 2027.
+  - As categorias são Foco, Constância, Metas, Treino, Peso, Leitura,
+    Direito do Trabalho e cursos, Inglês, Escrita acadêmica, Eventos
+    acadêmicos, Mestrado, Carreira, Tarefas, Cultura e Jornada.
+- Eventos acadêmicos: registre seminários, congressos e a RENAPEDTS em
+  Carreira > Produção acadêmica, ou pelo botão "+". Ouvinte vale 60 XP,
+  apresentação 200 e palestra 250.
+  - Há comemoração com "+XP" e confete, e um aviso com a frase a cada
+    conquista nova. "Reduzir animações", em Ajustes, desliga o confete e os
+    movimentos.
+- Tela Progresso: metas de hoje, do mês e de 2027, o XP dos últimos 30 dias,
+  as conquistas quase alcançadas, as últimas conquistadas e a coleção
+  completa, com filtros.
 
-No primeiro acesso, o app oferece carregar o cronograma da seleção 2028 e do TCC
-(31 tarefas), o edital espelho e a bibliografia do projeto (42 referências).
+ATUALIZAR DA 2.0 PARA A 2.1
+- No GitHub, envie todos os arquivos de novo, MENOS o config.js: o seu já está
+  preenchido e não deve ser trocado.
+- Não precisa rodar nada no Supabase.
+- Se o app instalado continuar com o visual antigo, feche-o e abra de novo.
+
+O QUE O APP FAZ
+- Hoje: o quadro de METAS com checklist (Hoje, Mês e 2027) e o modo do dia
+  (Normal, Cheio e Folga). Também mostra os estudos de hoje, o treino, as
+  calorias, o peso, as tarefas e as datas do edital.
+- Metas
+  - Diárias: academia, 20 min de inglês, 20 páginas, 1 videoaula e 3 currículos.
+  - Mensais: 1 livro lido e fichado, 1 curso ou módulo, 1 hobby novo e
+    1 capítulo ou artigo.
+  - 2027: mestrado, 3 artigos, RENAPEDTS, B1 em inglês, menos 10 kg e
+    corporativo jurídico, cada uma com as suas etapas.
+  - Quase todas se marcam sozinhas, a partir do que você registra. O círculo
+    de cada meta também pode ser marcado à mão.
+  - Num dia "Cheio" valem os mínimos de cada meta. Num dia de "Folga", a
+    sequência não quebra.
+  - Toda sexta-feira o app lembra a revisão da semana.
+  - Em Metas > Gerenciar você cria, edita ou pausa as metas.
+- Estudos
+  - Pomodoro com anel, sons e minibarra quando minimizado.
+  - Plano semanal por trilha: Inglês, Direito do Trabalho, Leitura, Mestrado e
+    TCC, Escrita e Curso.
+  - Inglês pelo curso do Mairo Vergara: as 6 etapas, a dica dos 20 minutos de
+    cada etapa, as frases da mineração de sentenças e os testes de nivelamento
+    da meta do B1.
+  - Cursos on-line com aulas e módulos, e leitura com páginas e gráfico.
+- Corpo
+  - Treinos: musculação A, B e C às segundas, quartas e sextas, e muay thai às
+    terças e quintas. Cada registro guarda séries, repetições e carga, e o app
+    mostra a evolução de cada exercício.
+  - Peso com gráfico e previsão de quando você chega à meta.
+  - Balança calórica: meta de calorias, refeições do dia, proteína e
+    "meus alimentos", com 40 alimentos comuns já cadastrados.
+- Carreira: os currículos enviados (com o funil até a proposta), as
+  empresas-alvo do corporativo jurídico e a produção acadêmica (da ideia até
+  a publicação).
+- Agenda: calendário por dia, semana, mês e ano, pendências e cronogramas.
+- Bibliografia com ABNT, arquivos e fichamento no OneNote.
+- Edital do mestrado, que por enquanto repete o de 2027.
+- Integrações:
+  - OneNote.
+  - Google Agenda e Outlook.
+  - Agenda em .ics.
+  - Planilhas em .csv.
+  - Cópia de segurança em .json.
+
+QUEM JÁ RODOU O supabase.sql DA VERSÃO 1
+Rode o supabase.sql de novo (SQL Editor > New query > colar tudo > Run). Ele só
+acrescenta as tabelas novas (metas, itens e registros) e não apaga nada. Ao
+abrir o app, ele oferece criar as metas e as rotinas já configuradas.
 
 COMO TESTAR ANTES DE CONFIGURAR
 Com o config.js vazio, o app abre em MODO DEMONSTRAÇÃO: funciona inteiro, mas
@@ -36,12 +111,17 @@ os dados ficam só naquele aparelho e os arquivos anexados somem ao fechar.
 
 ARQUIVOS (pasta única, sem subpastas, como o Ex Libris)
   index.html          tela e estilos
-  app.js              o aplicativo
+  app.js              o núcleo do aplicativo
+  metas.js            metas, modo do dia e revisão semanal
+  estudos.js          pomodoro, plano de estudos, inglês, cursos e leitura
+  corpo.js            treinos, peso e alimentação
+  carreira.js         currículos, empresas-alvo e produção acadêmica
   dados.js            conversa com o Supabase (ou com o modo demonstração)
   util.js             datas, agenda (.ics, Google, Outlook) e ABNT
   onenote.js          integração com o OneNote
   semente.js          dados iniciais oferecidos no primeiro acesso
   config.js           SUAS CHAVES: é o único arquivo que você edita
+  jogo.js             XP, níveis, sequência e conquistas
   sw.js               funcionamento como app instalado
   manifest.webmanifest, icon-192.png, icon-512.png, maskable-512.png
   supabase.sql        script que cria o banco (fica fora do site, mas pode ir junto)
@@ -161,8 +241,8 @@ PLANO GRATUITO DO SUPABASE: ATENÇÃO
   clique em "Restore project". Usando o app toda semana, isso não acontece.
 
 ATUALIZAR O APP
-- Troque os arquivos no repositório e, no sw.js, mude V = 'pauta-v1' para
-  'pauta-v2' (e assim por diante). O app se atualiza ao abrir.
+- Troque os arquivos no repositório e, no sw.js, mude o número da versão
+  (V = 'pauta-v2' vira 'pauta-v3', e assim por diante). O app se atualiza ao abrir.
 
 SE ALGO DER ERRADO
 - "O banco ainda não foi criado": rode o supabase.sql (passo 2.3).
@@ -173,3 +253,8 @@ SE ALGO DER ERRADO
   application" (passo 3.2).
 - OneNote: "endereço de retorno não confere": o endereço precisa ser idêntico,
   com https e com a barra no final.
+
+SAÚDE
+- A meta de calorias é uma estimativa (fórmula de Mifflin-St Jeor) e nunca fica
+  abaixo do metabolismo basal. As calorias dos alimentos são aproximadas.
+  Um(a) nutricionista e o professor da academia ajustam isso melhor para você.
