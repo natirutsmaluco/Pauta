@@ -146,7 +146,7 @@
       const b = (S.prefs.backup || {}), hoje = p.D.hoje();
       if (!manual && b.ultimo && p.D.diasEntre(b.ultimo, hoje) < 7) return;
       try {
-        const dados = JSON.stringify({ app: 'Pauta', exportado_em: new Date().toISOString(), automatico: !manual, areas: S.areas, tarefas: S.tarefas, eventos: S.eventos, bibliografia: S.bibliografia, editais: S.editais, prefs: S.prefs, metas: S.metas, itens: S.itens, registros: S.registros });
+        const dados = JSON.stringify({ app: 'Pauta', exportado_em: new Date().toISOString(), automatico: !manual, areas: S.areas, tarefas: S.tarefas, eventos: S.eventos.filter(e => !e.google), bibliografia: S.bibliografia, editais: S.editais, prefs: S.prefs, metas: S.metas, itens: S.itens, registros: S.registros });
         const caminho = await S.db.enviarArquivo(new File([dados], `pauta-copia-${hoje}.json`, { type: 'application/json' }), 'backups');
         const lista = [{ caminho, data: hoje, kb: Math.round(dados.length / 1024) }, ...(b.lista || [])];
         for (const velho of lista.slice(8)) S.db.removerArquivo(velho.caminho).catch(() => {});

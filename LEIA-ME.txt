@@ -2,6 +2,19 @@ PAUTA (v2.5)
 Metas, tarefas, estudos, treinos, alimentação, carreira, bibliografia e edital
 do mestrado. Os dados ficam on-line, então o celular e o computador veem a mesma coisa.
 
+NOVO NA 2.10
+- Google Agenda (Ajustes › Google Agenda › Conectar), conta
+  lordlirarenan@gmail.com: os eventos do Google aparecem no Pauta (agenda,
+  tela Hoje, roteiro do dia e avisos), só para leitura, com as cores de
+  cada agenda; os compromissos criados no Pauta vão para a agenda escolhida
+  e são atualizados ou apagados lá quando mudam aqui. Escolha quais agendas
+  mostrar e para qual enviar. O acesso do Google vale cerca de 1 hora; o
+  app renova no primeiro toque depois que vence.
+- Projeto no Google Cloud: "Pauta" (pauta-517414), na conta
+  lordlirarenan@gmail.com, com a API do Google Agenda, a tela de
+  permissão em modo de teste (só esse e-mail) e um cliente OAuth web
+  restrito a https://natirutsmaluco.github.io.
+
 NOVO NA 2.9
 - Roteiro do dia (Hoje › Roteiro do dia): compromissos, expediente e
   refeições ficam fixos; pendências, blocos do plano de estudos, treino,

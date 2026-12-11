@@ -6,7 +6,7 @@
   const { D, esc } = U;
   const $ = (s, r = document) => r.querySelector(s);
   const $$ = (s, r = document) => [...r.querySelectorAll(s)];
-  const VERSAO = '2.9';
+  const VERSAO = '2.10';
 
   const STATUS = ['A fazer', 'Em andamento', 'Feito', 'Adiado'];
   const STATUS_BIB = ['A ler', 'Lendo', 'Lido', 'Fichado'];
@@ -70,7 +70,7 @@
   const grupoDe = v => GRUPOS().find(g => g.itens.some(it => it.v === v));
   const COR_GRUPO = { hoje: '#FDAB3D', agenda: '#579BFC', estudos: '#6161FF', vida: '#E2445C', progresso: '#8E1B3A', ajustes: '#676879' };
 
-  const P = { versao: 0, vistas: {}, acoes: {}, prefsCampo: {}, ganchos: { hojeTopo: [], hojeCartoes: [], hojeGrupos: [], ajustes: [], adicionar: [], semente: [], aoCarregar: [], aposGravar: [], aoRender: [], nav: [] } };
+  const P = { versao: 0, vistas: {}, acoes: {}, prefsCampo: {}, ganchos: { hojeTopo: [], hojeCartoes: [], hojeGrupos: [], aposCarregar: [], ajustes: [], adicionar: [], semente: [], aoCarregar: [], aposGravar: [], aoRender: [], nav: [] } };
   const S = {
     db: null, areas: [], tarefas: [], eventos: [], bibliografia: [], editais: [], metas: [], itens: [], registros: [], prefs: {},
     vista: 'hoje', mapa: new Map(), carregadoEm: 0,
@@ -168,6 +168,7 @@
         S.db.listar('metas'), S.db.listar('itens'), S.db.listar('registros', { desde })]);
       Object.assign(S, { areas, tarefas, eventos, bibliografia, editais, prefs, metas, itens, registros, carregadoEm: Date.now() });
       P.versao++;
+      (P.ganchos.aposCarregar || []).forEach(f => { try { f(); } catch (e) { console.warn(e); } });
       sinc('ok');
       return true;
     } catch (e) {
@@ -206,7 +207,7 @@
       let d = ini, n = 0;
       while (d <= fim && n < 62) {
         const iso = D.iso(d);
-        add(iso, { tipo: 'evento', id: e.id, titulo: e.titulo, hora: (!e.dia_inteiro && iso === D.iso(ini)) ? e.inicio.slice(11, 16) : '', cor: corDe(e.area_id), area: e.area_id });
+        add(iso, { tipo: 'evento', id: e.id, titulo: e.titulo, hora: (!e.dia_inteiro && iso === D.iso(ini)) ? e.inicio.slice(11, 16) : '', cor: e.google ? (e.cor || '#579BFC') : corDe(e.area_id), area: e.area_id });
         d = D.soma(d, 1); n++;
       }
     }
@@ -239,7 +240,7 @@
   }
 
   function linhaEvento(e, iso) {
-    const a = areaDe(e.area_id);
+    const a = e.google ? { cor: e.cor || '#579BFC', nome: 'Google · ' + (e.agendaNome || 'Agenda') } : areaDe(e.area_id);
     const hora = e.dia_inteiro ? 'dia todo' : `${e.inicio.slice(11, 16)}${e.fim ? '–' + e.fim.slice(11, 16) : ''}`;
     return `<div class="item" data-abrir="evento:${e.id}" tabindex="0"><span class="marcador" style="--c:${a.cor}"></span>
       <div class="corpo"><div class="titulo">${esc(e.titulo)}</div><div class="meta"><span class="hora">${hora}</span>${iso && iso !== D.hoje() ? ' · ' + D.relativo(iso) : ''} · ${esc(a.nome)}${e.local ? ' · ' + esc(e.local) : ''}</div></div></div>`;
@@ -1255,6 +1256,7 @@
 
   function abrir(tipo, id) {
     if (tipo === 'tarefa') return editarTarefa(S.tarefas.find(t => t.id === id));
+    if (tipo === 'evento' && String(id).startsWith('g_') && P.abrirEventoGoogle) return P.abrirEventoGoogle(id);
     if (tipo === 'evento') return editarEvento(S.eventos.find(e => e.id === id));
     if (tipo === 'obra') return editarObra(S.bibliografia.find(o => o.id === id));
     if (tipo === 'edital') return irPara('edital');
@@ -1330,7 +1332,7 @@
         return;
       }
       case 'backup': return baixar(`pauta-copia-${D.hoje()}.json`, JSON.stringify({ app: 'Pauta', versao: VERSAO, exportado_em: new Date().toISOString(),
-        areas: S.areas, tarefas: S.tarefas, eventos: S.eventos, bibliografia: S.bibliografia, editais: S.editais, prefs: S.prefs,
+        areas: S.areas, tarefas: S.tarefas, eventos: S.eventos.filter(e => !e.google), bibliografia: S.bibliografia, editais: S.editais, prefs: S.prefs,
         metas: S.metas, itens: S.itens, registros: S.registros }, null, 1), 'application/json');
       case 'restaurar': return $('#arquivo-oculto').click();
       case 'adicionar': return folhaAdicionar();
