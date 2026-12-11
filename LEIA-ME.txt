@@ -2,6 +2,26 @@ PAUTA (v2.5)
 Metas, tarefas, estudos, treinos, alimentação, carreira, bibliografia e edital
 do mestrado. Os dados ficam on-line, então o celular e o computador veem a mesma coisa.
 
+NOVO NA 2.8
+- Captura rápida (topo da tela Hoje, botão + › "Escrever ou falar" ou
+  Ctrl+K): escreva ou fale do jeito que vier, como "audiência TRT amanhã
+  14h", "ler cap. 3 do Marinoni até sexta" ou "call com orientador semana
+  que vem 9h me lembra 30 min antes". O app entende datas, horários,
+  intervalos ("das 9h às 11h"), duração ("por 2h"), local ("na Vara do
+  Trabalho de Osasco"), #área e lembrete, e mostra a prévia antes de
+  salvar (dá para trocar entre compromisso e tarefa ou abrir os detalhes).
+- Compartilhar do celular: com o Pauta instalado, ele aparece no menu
+  Compartilhar. Texto e link viram compromisso, tarefa, obra na
+  bibliografia ou cartões; PDF e imagem viram tarefa ou obra com o arquivo
+  anexado (guardado no seu Supabase). Atalho "Captura rápida" no ícone.
+- Revisões (Progresso › Revisões): semana e mês já preenchidos (números
+  com comparação ao período anterior, dia a dia, estudo por trilha contra o
+  plano, metas, o que ficou para trás e o que vem), leitura automática do
+  período, nota, reflexão e três prioridades que aparecem na tela Hoje na
+  semana seguinte. Retrospectiva do ano com mapa de dias, estudo por mês,
+  destaques, livros e uma "história" em tela cheia. Avisos de revisão na
+  sexta e no dia 1 (Ajustes › Notificações).
+
 NOVO NA 2.7
 - Notificações com o app fechado (Ajustes › Notificações › Ativar neste
   aparelho): compromissos, prazos e lembretes de tarefas, resumo da casa,

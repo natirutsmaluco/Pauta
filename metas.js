@@ -225,13 +225,13 @@
   P.ganchos.hojeGrupos.push(() => {
     if (!S.metas.length) return null;
     const modo = P.modoDoDia(), seq = sequencia(), chave = chaveDe('dia'), lista = ativas('dia');
-    const sexta = new Date().getDay() === 5 && !P.registros('semana', r => r.data === D.iso(segunda(new Date()))).length;
+    const sexta = [5, 6, 0].includes(new Date().getDay()) && !P.registros('semana', r => r.data === D.iso(segunda(new Date()))).length;
     return { id: 'metas', titulo: 'Metas do dia', ic: P.IC.metas, cor: '#00C875', ordem: 10,
       extra: seq ? `<span class="pilula ok" title="Dias seguidos com todas as metas diárias">${seq} dia${seq > 1 ? 's' : ''} seguido${seq > 1 ? 's' : ''}</span>` : '',
       topo: `<div class="hoje-modo"><span class="vazio" style="padding:0;font-size:.85rem">Como está o dia?</span>
         <div class="seg" role="group" aria-label="Modo do dia">${[['normal', 'Normal'], ['cheio', 'Cheio'], ['folga', 'Folga']].map(([v, r]) => `<button type="button" data-acao="modo-dia" data-modo="${v}" aria-pressed="${modo === v}">${r}</button>`).join('')}</div>
         <span class="vazio" style="padding:0;font-size:.8rem">${modo === 'cheio' ? 'Valem os mínimos de cada meta.' : modo === 'folga' ? 'Hoje não conta para a sequência.' : ''}</span></div>
-        ${sexta ? `<div class="aviso-box" style="margin:6px 0;display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap"><span><b>Sexta-feira:</b> hora da revisão da semana.</span><button class="btn pequeno primario" data-acao="ir-semana">Fazer a revisão</button></div>` : ''}`,
+        ${sexta ? `<div class="aviso-box" style="margin:6px 0;display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap"><span><b>Fim de semana à vista:</b> a revisão da semana já está preenchida.</span><button class="btn pequeno primario" data-acao="ir-semana">Revisar a semana</button></div>` : ''}`,
       itens: lista.map(x => ({ html: linhaMeta(x, chave, false), feito: estado(x, chave).ok })),
       vazio: 'Nenhuma meta diária. Crie em Progresso › Metas.',
       rodape: `<button class="btn pequeno" data-ir="metas">Metas do mês e do ano</button>` };
@@ -244,7 +244,8 @@
   const segunda = d => { const x = new Date(d.getFullYear(), d.getMonth(), d.getDate()); x.setDate(x.getDate() - ((x.getDay() + 6) % 7)); return x; };
 
   function vMetas() {
-    const abas = [['dia', 'Hoje'], ['semana', 'Semana'], ['mes', 'Mês'], ['ano', String(ANO)], ['gerenciar', 'Gerenciar']];
+    const abas = [['dia', 'Hoje'], ['mes', 'Mês'], ['ano', String(ANO)], ['gerenciar', 'Gerenciar']];
+    if (abaPag === 'semana') abaPag = 'dia';
     let corpo = '';
     if (abaPag === 'dia' || abaPag === 'mes' || abaPag === 'ano') {
       const chave = chaveDe(abaPag), lista = ativas(abaPag);

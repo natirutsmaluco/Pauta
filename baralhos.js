@@ -751,7 +751,7 @@
     }
     return out;
   }
-  function importarLote(baralhoId) {
+  function importarLote(baralhoId, textoInicial) {
     const bs = daMateria('direito');
     P.dialogo({
       titulo: 'Importar cartões em lote',
@@ -767,6 +767,7 @@
         const prev = () => { const l = lerLote(f.elements.txt.value, f.elements.sep.value), nb = l.filter(x => x.tipo === 'basico').length, nl = l.filter(x => x.tipo === 'lacuna').reduce((a, x) => a + lacunas(x.texto).length, 0);
           f.querySelector('[data-x=prev]').textContent = l.length ? `${nb + nl} cartão(ões): ${nb} de pergunta e resposta e ${nl} de lacuna.` : 'Nada para importar ainda.'; };
         f.elements.txt.oninput = prev; f.elements.sep.onchange = prev; ligarNovoBaralho(f);
+        if (textoInicial) { f.elements.txt.value = textoInicial; if (textoInicial.includes('\t')) f.elements.sep.value = 'tab'; prev(); }
         f.elements.arq.onchange = async () => { const a = f.elements.arq.files[0]; if (!a) return; const t = await a.text(); f.elements.txt.value = t; if (t.includes('\t')) f.elements.sep.value = 'tab'; prev(); };
       },
       aoEnviar: async f => {
@@ -785,6 +786,7 @@
     });
   }
 
+  P.importarLoteTexto = t => importarLote(null, t);
   // depois de registrar uma videoaula: cartões com a aula como fonte
   P.cartoesDaAula = async (esp, modulo, titulo) => {
     const tr = esp.trilha === 'processo' ? 'processo' : 'direito';

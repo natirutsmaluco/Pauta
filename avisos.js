@@ -12,14 +12,15 @@
   // chave pública de envio (a privada fica só no Supabase)
   const VAPID = 'BAaoZuPWqwAfCW80pY5xTttlbeqrULEYs0tLFC4oRBOtsbIdHrXtXnKhLbo1rUch9VgV6z2CZxtzZ2ObLTjDiA8';
   const DIAS = 7, MAX = 200;
-  const PADRAO = { eventos: true, antecedencia: 30, tarefas: true, horaTarefas: '08:00', casa: true, horaCasa: '09:00', cartoes: true, horaCartoes: '19:00', leitura: true, horaLeitura: '21:00', metas: true, horaMetas: '20:00' };
+  const PADRAO = { eventos: true, antecedencia: 30, tarefas: true, horaTarefas: '08:00', casa: true, horaCasa: '09:00', cartoes: true, horaCartoes: '19:00', leitura: true, horaLeitura: '21:00', metas: true, horaMetas: '20:00', revisao: true, horaRevisao: '18:00' };
   const TIPOS = [
     ['eventos', 'Compromissos', null, 'antes do início (ou no lembrete do compromisso)'],
     ['tarefas', 'Prazos de tarefas', 'horaTarefas', 'no dia do prazo (ou no lembrete da tarefa)'],
     ['casa', 'Tarefas da casa', 'horaCasa', 'resumo do dia'],
     ['cartoes', 'Revisão dos cartões', 'horaCartoes', 'quando houver cartões para revisar'],
     ['metas', 'Metas do dia', 'horaMetas', 'se o dia perfeito ainda não fechou'],
-    ['leitura', 'Leitura noturna', 'horaLeitura', 'se ainda não leu o livro de cabeceira']
+    ['leitura', 'Leitura noturna', 'horaLeitura', 'se ainda não leu o livro de cabeceira'],
+    ['revisao', 'Revisões', 'horaRevisao', 'sexta: revisão da semana · dia 1: revisão do mês']
   ];
   const cfg = () => ({ ...PADRAO, ...(S.prefs.avisos || {}) });
   const suporta = () => 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
@@ -129,6 +130,11 @@
     if (livro) for (const dia of dias) {
       if (dia === hoje && P.paginasLiteratura(hoje, hoje) > 0) continue;
       add(em(dia, c.horaLeitura), 'Leitura noturna', `${livro.dados.titulo}${livro.dados.pagina_atual ? ' · p. ' + livro.dados.pagina_atual : ''}`, './#hoje', 'lit:' + dia);
+    }
+    if (c.revisao) for (const dia of dias) {
+      const d = D.data(dia), seg = D.iso(D.soma(d, -((d.getDay() + 6) % 7)));
+      if (d.getDay() === 5 && !P.registros('semana', r => r.data === seg).length) add(em(dia, c.horaRevisao), 'Revisão da semana', 'Os números já estão preenchidos: confira e escolha as prioridades.', './#revisoes', 'rev-sem:' + dia);
+      if (dia.endsWith('-01')) add(em(dia, c.horaRevisao), 'Revisão do mês', 'O mês que passou já está resumido no Pauta.', './#revisoes', 'rev-mes:' + dia);
     }
     return out.sort((a, b) => a.quando - b.quando).slice(0, MAX);
   }

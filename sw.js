@@ -1,7 +1,7 @@
 // PAUTA · service worker
 // Para publicar uma versão nova, mude o número abaixo (pauta-v2 -> pauta-v3).
-const V = 'pauta-v13';
-const SHELL = ['./', './index.html', './app.js', './util.js', './dados.js', './onenote.js', './semente.js', './config.js', './metas.js', './estudos.js', './corpo.js', './carreira.js', './hobbies.js', './processo.js', './legale.js', './baralhos.js', './casa.js', './avisos.js', './jogo.js',
+const V = 'pauta-v14';
+const SHELL = ['./', './index.html', './app.js', './util.js', './dados.js', './onenote.js', './semente.js', './config.js', './metas.js', './estudos.js', './corpo.js', './carreira.js', './hobbies.js', './processo.js', './legale.js', './baralhos.js', './casa.js', './avisos.js', './captura.js', './revisoes.js', './jogo.js',
   './manifest.webmanifest', './icon-192.png', './icon-512.png', './maskable-512.png'];
 
 self.addEventListener('install', e => {
@@ -16,6 +16,20 @@ self.addEventListener('activate', e => {
 // Supabase, Microsoft e OneNote vão sempre direto para a internet.
 self.addEventListener('fetch', e => {
   const req = e.request;
+  // Compartilhar (share target): guarda o que veio e abre o app para decidir o destino
+  if (req.method === 'POST' && new URL(req.url).pathname.endsWith('/compartilhar')) {
+    e.respondWith((async () => {
+      try {
+        const fd = await req.formData(), c = await caches.open('pauta-compartilhado');
+        const arquivos = fd.getAll('arquivos').filter(f => f && typeof f === 'object' && f.size);
+        await Promise.all(arquivos.map((f, i) => c.put(`./__compartilhado/arquivo-${i}`, new Response(f, { headers: { 'Content-Type': f.type || 'application/octet-stream' } }))));
+        await c.put('./__compartilhado/dados.json', new Response(JSON.stringify({ title: fd.get('title') || '', text: fd.get('text') || '', url: fd.get('url') || '',
+          arquivos: arquivos.map(f => ({ nome: f.name || 'arquivo', tipo: f.type || '' })) }), { headers: { 'Content-Type': 'application/json' } }));
+      } catch (err) { console.warn(err); }
+      return Response.redirect('./#compartilhado', 303);
+    })());
+    return;
+  }
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;

@@ -6,7 +6,7 @@
   const { D, esc } = U;
   const $ = (s, r = document) => r.querySelector(s);
   const $$ = (s, r = document) => [...r.querySelectorAll(s)];
-  const VERSAO = '2.7';
+  const VERSAO = '2.8';
 
   const STATUS = ['A fazer', 'Em andamento', 'Feito', 'Adiado'];
   const STATUS_BIB = ['A ler', 'Lendo', 'Lido', 'Fichado'];
@@ -44,13 +44,14 @@
     copiar: svg('<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/>'),
     casa: svg('<path d="M3 11l9-7 9 7"/><path d="M5 9.5V20h14V9.5"/><path d="M10 20v-5h4v5"/>'),
     vida: svg('<path d="M12 21v-9"/><path d="M12 12C12 7 8.5 4 4 4c0 5 3.5 8 8 8z"/><path d="M12 14c0-4 3-7 8-7 0 4.5-3 7-8 7z"/>'),
-    chev: svg('<path d="m6 9 6 6 6-6"/>')
+    chev: svg('<path d="m6 9 6 6 6-6"/>'),
+    revisoes: svg('<path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v4h4"/><path d="M12 7v5l3 2"/>')
   };
   // [id, rótulo, aparece na barra do celular]
-  const COR_VISTA = { progresso: '#8E1B3A', hoje: '#FDAB3D', metas: '#00C875', calendario: '#579BFC', pendencias: '#A25DDC', estudos: '#6161FF', corpo: '#E2445C', carreira: '#00A9A5', hobbies: '#FF7A00', casa: '#B5651D', bibliografia: '#FF158A', edital: '#0086C0', ajustes: '#676879' };
+  const COR_VISTA = { progresso: '#8E1B3A', hoje: '#FDAB3D', metas: '#00C875', calendario: '#579BFC', pendencias: '#A25DDC', estudos: '#6161FF', corpo: '#E2445C', carreira: '#00A9A5', hobbies: '#FF7A00', casa: '#B5651D', revisoes: '#8E1B3A', bibliografia: '#FF158A', edital: '#0086C0', ajustes: '#676879' };
   const VISTAS = [
     ['hoje', 'Hoje', true], ['calendario', 'Agenda', true], ['pendencias', 'Pendências', false], ['estudos', 'Estudos', true], ['bibliografia', 'Bibliografia', false], ['edital', 'Edital', false],
-    ['corpo', 'Corpo', false], ['casa', 'Casa', true], ['hobbies', 'Hobbies', false], ['carreira', 'Carreira', false], ['metas', 'Metas', false], ['progresso', 'Conquistas', false], ['ajustes', 'Ajustes', false]
+    ['corpo', 'Corpo', false], ['casa', 'Casa', true], ['hobbies', 'Hobbies', false], ['carreira', 'Carreira', false], ['metas', 'Metas', false], ['revisoes', 'Revisões', false], ['progresso', 'Conquistas', false], ['ajustes', 'Ajustes', false]
   ];
   // 2.6: seções com submenu. Itens com "aba" são páginas internas de Estudos.
   const GRUPOS = () => [
@@ -60,7 +61,7 @@
       ...(P.abasEstudos || []).map(([a, r]) => ({ v: 'estudos', aba: a, r })), { v: 'estudos', aba: 'leitura', r: 'Leitura' }, { v: 'estudos', aba: 'plano', r: 'Plano' },
       { v: 'bibliografia', r: 'Bibliografia' }, { v: 'edital', r: 'Edital' }] },
     { id: 'vida', r: 'Vida', ic: 'vida', itens: [{ v: 'corpo', r: 'Corpo' }, { v: 'casa', r: 'Casa' }, { v: 'hobbies', r: 'Hobbies' }, { v: 'carreira', r: 'Carreira' }] },
-    { id: 'progresso', r: 'Progresso', ic: 'progresso', itens: [{ v: 'metas', r: 'Metas' }, { v: 'progresso', r: 'Conquistas' }] },
+    { id: 'progresso', r: 'Progresso', ic: 'progresso', itens: [{ v: 'metas', r: 'Metas' }, { v: 'revisoes', r: 'Revisões' }, { v: 'progresso', r: 'Conquistas' }] },
     { id: 'ajustes', r: 'Ajustes', ic: 'ajustes', itens: [{ v: 'ajustes', r: 'Ajustes' }] }
   ];
   const itemAtual = it => it.v === S.vista && (!it.aba || (P.estudosAba ? P.estudosAba() : 'hoje') === it.aba);
@@ -230,7 +231,7 @@
       <div class="corpo"><div class="titulo">${esc(t.titulo)}</div>
       <div class="meta"><span class="ponto" style="--c:${a.cor}"></span>${esc(a.nome)} · ${prazo}
         ${t.lembrete && !feito ? `· <span title="Lembrete">${IC.sino.replace('<svg', '<svg style="width:13px;height:13px;vertical-align:-2px"')} ${D.curta(t.lembrete)} ${t.lembrete.slice(11, 16)}</span>` : ''}
-        ${t.cronograma ? `· ${esc(t.cronograma)}` : ''}</div></div>
+        ${t.cronograma ? `· ${esc(t.cronograma)}` : ''}${P.anexosDe && P.anexosDe('tarefa', t.id).length ? ` · <span title="Tem anexo">📎 ${P.anexosDe('tarefa', t.id).length}</span>` : ''}</div></div>
       <span class="status ${feito ? 's-ok' : atrasada ? 's-atraso' : t.status === 'Em andamento' ? 's-and' : t.status === 'Adiado' ? 's-adiado' : 's-fazer'}">${feito ? 'Feito' : atrasada ? 'Atrasada' : t.status === 'Em andamento' ? 'Andamento' : t.status}</span></div>`;
   }
 
@@ -620,7 +621,7 @@
 
   function editarTarefa(t, padrao = {}) {
     const novo = !t;
-    t = t || { status: 'A fazer', area_id: padrao.area_id || (S.pend.area !== 'todas' ? S.pend.area : primeiraArea()), prazo: padrao.prazo || '' };
+    t = t || { status: 'A fazer', area_id: padrao.area_id || (S.pend.area !== 'todas' ? S.pend.area : primeiraArea()), prazo: padrao.prazo || '', ...(padrao.campos || {}) };
     const crons = [...new Set(S.tarefas.map(x => x.cronograma).filter(Boolean))];
     dialogo({
       titulo: novo ? 'Nova tarefa' : 'Tarefa',
@@ -636,7 +637,8 @@
         <datalist id="dl-cron">${crons.map(c => `<option value="${esc(c)}">`).join('')}</datalist>
         <label class="campo"><span>Link (processo, documento, pasta…)</span><input type="url" name="link" value="${esc(t.link || '')}" placeholder="https://"></label>
         ${t.link ? `<a href="${esc(t.link)}" target="_blank" rel="noopener" style="font-size:.9rem;overflow-wrap:anywhere">Abrir link</a>` : ''}
-        <label class="campo"><span>Notas</span><textarea name="notas" rows="4">${esc(t.notas || '')}</textarea></label>`,
+        <label class="campo"><span>Notas</span><textarea name="notas" rows="4">${esc(t.notas || '')}</textarea></label>
+        ${P.htmlAnexos ? P.htmlAnexos('tarefa', t.id) : ''}`,
       rodape: `<div class="esq">${novo ? '' : '<button class="btn perigo" type="button" data-x="apagar">Excluir</button>'}${campoAgenda()}</div>
         <button class="btn" type="button" data-fechar>Cancelar</button><button class="btn primario" value="salvar">Salvar</button>`,
       aoAbrir: f => {
@@ -662,7 +664,7 @@
   function editarEvento(e, padrao = {}) {
     const novo = !e;
     const dia = padrao.dia || D.hoje();
-    e = e || { titulo: '', area_id: S.cal.area !== 'todas' ? S.cal.area : primeiraArea(), inicio: dia + 'T09:00', fim: dia + 'T10:00', dia_inteiro: false };
+    e = e || { titulo: '', area_id: S.cal.area !== 'todas' ? S.cal.area : primeiraArea(), inicio: dia + 'T09:00', fim: dia + 'T10:00', dia_inteiro: false, ...(padrao.campos || {}) };
     dialogo({
       titulo: novo ? 'Novo compromisso' : 'Compromisso',
       corpo: `
@@ -717,9 +719,9 @@
     ['ano', 'Ano (ou data)', 'todos'], ['url', 'Link (Disponível em)', 'todos'], ['doi', 'DOI', 'artigo tese']
   ];
 
-  function editarObra(o) {
+  function editarObra(o, padrao = {}) {
     const novo = !o;
-    o = o || { tipo: 'livro', status: 'A ler', area_id: S.bib.area !== 'todas' ? S.bib.area : primeiraArea() };
+    o = o || { tipo: 'livro', status: 'A ler', area_id: S.bib.area !== 'todas' ? S.bib.area : primeiraArea(), ...(padrao.campos || {}) };
     const campos = CAMPOS_BIB.map(([n, r, tipos], i) => `<label class="campo" data-tipos="${tipos}" data-i="${i}"><span>${esc(r)}</span>
       <input type="${n === 'url' ? 'url' : 'text'}" data-nome="${n}" value="${esc(o[n] || '')}"></label>`).join('');
     dialogo({
@@ -733,6 +735,7 @@
         <details${o.referencia_livre ? ' open' : ''}><summary style="cursor:pointer;color:var(--suave);font-size:.9rem">Referência pronta (opcional)</summary>
           <label class="campo" style="margin-top:8px"><span>Usada como está quando não há título preenchido</span><textarea name="referencia_livre" rows="3">${esc(o.referencia_livre || '')}</textarea></label></details>
         <div class="aviso-box"><b>Como fica (ABNT):</b><div class="ref" id="previa" style="margin-top:4px"></div></div>
+        ${P.htmlAnexos ? P.htmlAnexos('obra', o.id) : ''}
         <div class="lado"><label class="campo"><span>Área</span><select name="area_id">${opcoesAreas(o.area_id)}</select></label>
           <label class="campo"><span>Etiquetas</span><input type="text" name="tags" value="${esc(o.tags || '')}" placeholder="ex.: cuidado, TRS, capítulo 2"></label></div>
         <label class="campo"><span>Arquivo (PDF, Word, EPUB…)</span><input type="file" name="arquivo"></label>
