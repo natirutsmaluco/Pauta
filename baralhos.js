@@ -297,13 +297,12 @@
   }
   P.secaoBaralhos = secao;
 
-  P.ganchos.hojeCartoes.push(() => {
-    if (!baralhos().length) return '';
+  P.ganchos.hojeGrupos.push(() => {
+    if (!baralhos().length) return null;
     const t = somaContagem(baralhos().map(b => b.id)), n = t.novos + t.aprend + t.rev;
-    if (!n) return '';
-    return `<section class="cartao"><h2>Inglês · baralhos <span class="n">${n}</span></h2>
-      <p style="margin:0 0 8px"><span class="c-novo num">${t.novos}</span> novo(s) · <span class="c-aprend num">${t.aprend}</span> aprendendo · <span class="c-rev num">${t.rev}</span> para revisar</p>
-      <div class="acoes"><button class="btn primario" data-acao="anki-estudar">Estudar agora</button></div></section>`;
+    return { id: 'estudos', titulo: 'Estudos', ic: P.IC.estudos, cor: '#6161FF', ordem: 20, itens: [{ feito: !n, html: `<div class="bloco"><span class="anel">${n ? `<span style="display:grid;place-items:center;width:34px;height:34px;color:#6161FF">${P.IC.palavra}</span>` : '<span class="ok"></span>'}</span>
+      <div class="corpo" style="flex:1"><div class="titulo">Inglês · baralhos</div><div class="meta">${n ? `<span class="c-novo num">${t.novos}</span> novo(s) · <span class="c-aprend num">${t.aprend}</span> aprendendo · <span class="c-rev num">${t.rev}</span> para revisar` : 'Tudo revisado hoje.'}</div></div>
+      ${n ? '<button class="btn pequeno primario" data-acao="anki-estudar">Estudar</button>' : ''}</div>` }] };
   });
 
   // ------------------------------------------------------------------

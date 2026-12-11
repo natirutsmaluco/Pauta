@@ -16,11 +16,11 @@
     ['Pesagem (1 por dia)', XP.peso], ['Refeição registrada (até 20 XP/dia)', XP.refeicao], ['Tarefa concluída', XP.tarefa],
     ['Currículo enviado', XP.candidatura], ['Palavra ou frase nova em inglês', XP.palavra], ['Teste de nível de inglês', XP.teste],
     ['Livro lido / fichado', `${XP.livroLido} / ${XP.livroFichado}`], ['Texto escrito / submetido / publicado', `${XP.escrito} / ${XP.submetido} / ${XP.publicado}`],
-    ['Evento acadêmico / trabalho apresentado / palestra', `${XP.evento} / ${XP.apresentacao} / ${XP.palestra}`], ['Hobby novo testado', XP.hobby], ['Experiência de hobby registrada', XP.hobbyVez], ['Cartão de inglês revisado (até 60 por dia)', XP.cartao], ['Tarefa da casa feita por você: leve / média / pesada (as do dia da Carol não contam)', `${XP.casaLeve} / ${XP.casaMedia} / ${XP.casaPesada}`], ['Livro de literatura terminado', XP.livroLido], ['Revisão da semana', XP.revisao]
+    ['Evento acadêmico / trabalho apresentado / palestra', `${XP.evento} / ${XP.apresentacao} / ${XP.palestra}`], ['Hobby novo testado', XP.hobby], ['Experiência de hobby registrada', XP.hobbyVez], ['Cartão de inglês revisado (até 60 por dia)', XP.cartao], ['Tarefa da casa: leve / média / pesada', `${XP.casaLeve} / ${XP.casaMedia} / ${XP.casaPesada}`], ['Livro de literatura terminado', XP.livroLido], ['Revisão da semana', XP.revisao]
   ];
 
-  // nível L começa em 100·L·(L−1) XP; o título acompanha faixas de níveis
-  const xpNivel = L => 100 * L * (L - 1);
+  // nível L começa em 300·L·(L−1) XP (o triplo da 2.5, com mais fontes de XP); o título acompanha faixas de níveis
+  const xpNivel = L => 300 * L * (L - 1);
   const nivelDe = xp => { let L = 1; while (xpNivel(L + 1) <= xp) L++; return L; };
   const TITULOS = [[1, 'Estágio 1º Ano'], [2, 'Estágio 2º Ano'], [3, 'Estágio 3º Ano'], [4, 'Estágio 4º Ano'], [5, 'Estágio 5º Ano'],
     [6, 'Júnior I'], [7, 'Júnior II'], [8, 'Júnior III'], [9, 'Pleno I'], [10, 'Pleno II'], [11, 'Pleno III'],
@@ -64,8 +64,8 @@
     const add = (iso, n) => { if (!n) return; iso = isoDe(iso); if (!iso || iso > hoje) { if (!iso) semData += n; else dia.set(hoje, (dia.get(hoje) || 0) + n); return; } dia.set(iso, (dia.get(iso) || 0) + n); };
     const c = { focoMin: 0, focoSessoes: 0, paginas: 0, treinos: 0, treinoSemana: 0, curriculos: 0, entrevistas: 0, palavras: 0, lidos: 0, fichados: 0,
       escritos: 0, submetidos: 0, publicados: 0, hobbies: 0, b1: 0, b2: 0, etapasIngles: 0, aprovados: 0, propostas: 0, maxSessoesDia: 0, maxPaginasDia: 0, semanasCompletas: 0, muaythai: 0, pesagens: 0, aulasDireito: 0, minutosIngles: 0, eventos: 0, apresentacoes: 0, palestras: 0, renapedts: 0, mestradoEtapas: 0, mestradoTotal: 0, mesesCompletos: 0, metasAnuaisOk: 0, metasAnuaisTotal: 0, tarefasSelecao: 0, diasPerfeitos: 0, melhorSeq: 0, seq: 0, perdido: 0, tarefas: 0, aulas: 0, modulos: 0,
-      casaTarefas: 0, casaMin: 0, casaCaes: 0, casaAssumidas: 0, casaDias: 0, casaComodos: 0, casaMesesJustos: 0 };
-    const ativos = new Set(), casaMes = new Map(), casaDias = new Set(), casaComodos = new Set();
+      casaTarefas: 0, casaMin: 0, casaCaes: 0, casaDias: 0, casaComodos: 0, casaSeq: 0 };
+    const ativos = new Set(), casaDias = new Set(), casaComodos = new Set();
 
     for (const t of S.tarefas) if (t.status === 'Feito') { c.tarefas++; if (t.cronograma === 'Seleção 2028') c.tarefasSelecao++; add(t.concluida_em || t.atualizado_em || t.prazo, XP.tarefa); }
 
@@ -86,12 +86,10 @@
         case 'hobby': add(iso, XP.hobbyVez); break;
         case 'anki': add(iso, XP.cartao * Math.min(60, Number(d.revisoes) || 0)); break;
         case 'casa': {
-          const mes = iso.slice(0, 7), m = casaMes.get(mes) || { eu: 0, carol: 0 }; m[d.quem === 'eu' ? 'eu' : 'carol']++; casaMes.set(mes, m);
-          if (d.quem !== 'eu') break;
+          if (d.quem === 'carol') break; // registros antigos de outra pessoa não contam
           add(iso, [0, XP.casaLeve, XP.casaMedia, XP.casaPesada][Number(d.peso) || 2]);
           c.casaTarefas++; c.casaMin += Number(d.minutos) || 0; casaDias.add(iso);
           if (d.comodo === 'caes') c.casaCaes++; else if (d.comodo && d.comodo !== 'geral') casaComodos.add(d.comodo);
-          if (d.assumida) c.casaAssumidas++;
           break;
         }
         case 'evento': { c.eventos++; const t = d.tipo || 'Ouvinte'; if (t === 'Apresentação') c.apresentacoes++; if (t === 'Palestra') { c.palestras++; c.apresentacoes++; }
@@ -161,7 +159,7 @@
       if (d.fonte === 'mestrado') { c.mestradoTotal = marcos.length; c.mestradoEtapas = marcos.filter(x => x.feito).length; }
     }
     c.casaDias = casaDias.size; c.casaComodos = casaComodos.size;
-    c.casaMesesJustos = [...casaMes.values()].filter(m => m.eu + m.carol >= 20 && m.eu >= m.carol).length;
+    { let seq = 0, ant = null; for (const d of [...casaDias].sort()) { seq = ant && D.diasEntre(ant, d) === 1 ? seq + 1 : 1; c.casaSeq = Math.max(c.casaSeq, seq); ant = d; } }
     c.etapasIngles = Object.keys((S.prefs.ingles && S.prefs.ingles.fim) || {}).length;
     const p = P.resumoPeso ? P.resumoPeso() : null; c.perdido = p && p.atual ? Math.max(0, p.perdido || 0) : 0;
 
@@ -333,23 +331,23 @@
       c => c.mestradoTotal && c.mestradoEtapas >= c.mestradoTotal ? 1 : 0, { tier: 'meta', texto: c => `${c.mestradoEtapas} de ${c.mestradoTotal} etapas`, pct: c => c.mestradoTotal ? c.mestradoEtapas / c.mestradoTotal : 0 }),
     o('mestrado', 'marini', 'Ruy Mauro Marini', 'Dialética da dependência', '1973', '10 tarefas do cronograma da seleção concluídas', 10, c => c.tarefasSelecao, un(' tarefas')),
 
-    // TRABALHO DOMÉSTICO E REPRODUÇÃO SOCIAL (só as tarefas feitas por você contam)
+    // TRABALHO DOMÉSTICO E REPRODUÇÃO SOCIAL (limiares triplicados na 2.6, com as tarefas diárias)
     o('casa', 'vogel', 'Lise Vogel', 'Marxismo e a opressão às mulheres: rumo a uma teoria unitária', '1983', 'Faça a primeira tarefa da casa', 1, c => c.casaTarefas),
-    o('casa', 'seccombe', 'Wally Seccombe', 'The housewife and her labour under capitalism', '1974', '10 tarefas da casa', 10, c => c.casaTarefas, un(' tarefas')),
-    o('casa', 'fortunati', 'Leopoldina Fortunati', 'O arcano da reprodução', '1981', '30 tarefas da casa', 30, c => c.casaTarefas, un(' tarefas')),
-    o('casa', 'federici-ponto', 'Silvia Federici', 'O ponto zero da revolução', '2012', '100 tarefas da casa', 100, c => c.casaTarefas, un(' tarefas')),
-    o('casa', 'mies', 'Maria Mies', 'Patriarcado e acumulação em escala mundial', '1986', '250 tarefas da casa', 250, c => c.casaTarefas, un(' tarefas')),
-    o('casa', 'saffioti-emprego', 'Heleieth Saffioti', 'Emprego doméstico e capitalismo', '1978', '500 tarefas da casa', 500, c => c.casaTarefas, un(' tarefas', S_)),
-    o('casa', 'kollontai', 'Alexandra Kollontai', 'O comunismo e a família', '1920', '1.000 tarefas da casa', 1000, c => c.casaTarefas, un(' tarefas', S_)),
-    o('casa', 'ferguson', 'Susan Ferguson', 'Mulheres e trabalho: feminismo, trabalho e reprodução social', '2019', '30 cuidados com os cachorros', 30, c => c.casaCaes, un(' cuidados')),
-    o('casa', 'gimenez', 'Martha Gimenez', 'Marx, mulheres e reprodução social capitalista', '2019', '300 cuidados com os cachorros', 300, c => c.casaCaes, un(' cuidados', S_)),
+    o('casa', 'seccombe', 'Wally Seccombe', 'The housewife and her labour under capitalism', '1974', '30 tarefas da casa', 30, c => c.casaTarefas, un(' tarefas')),
+    o('casa', 'fortunati', 'Leopoldina Fortunati', 'O arcano da reprodução', '1981', '100 tarefas da casa', 100, c => c.casaTarefas, un(' tarefas')),
+    o('casa', 'federici-ponto', 'Silvia Federici', 'O ponto zero da revolução', '2012', '300 tarefas da casa', 300, c => c.casaTarefas, un(' tarefas')),
+    o('casa', 'mies', 'Maria Mies', 'Patriarcado e acumulação em escala mundial', '1986', '750 tarefas da casa', 750, c => c.casaTarefas, un(' tarefas')),
+    o('casa', 'saffioti-emprego', 'Heleieth Saffioti', 'Emprego doméstico e capitalismo', '1978', '1.500 tarefas da casa', 1500, c => c.casaTarefas, un(' tarefas', S_)),
+    o('casa', 'kollontai', 'Alexandra Kollontai', 'O comunismo e a família', '1920', '3.000 tarefas da casa', 3000, c => c.casaTarefas, un(' tarefas', S_)),
+    o('casa', 'ferguson', 'Susan Ferguson', 'Mulheres e trabalho: feminismo, trabalho e reprodução social', '2019', '90 cuidados com os cachorros', 90, c => c.casaCaes, un(' cuidados')),
+    o('casa', 'gimenez', 'Martha Gimenez', 'Marx, mulheres e reprodução social capitalista', '2019', '900 cuidados com os cachorros', 900, c => c.casaCaes, un(' cuidados', S_)),
     o('casa', 'hirata-kergoat', 'Helena Hirata e Danièle Kergoat', 'Novas configurações da divisão sexual do trabalho', '2007', 'Cuide dos 12 cômodos da casa', 12, c => c.casaComodos, un(' cômodos')),
-    o('casa', 'bhattacharya-classe', 'Tithi Bhattacharya', 'Como não deixar de lado a classe', '2015', 'Assuma 10 tarefas do dia da Carol', 10, c => c.casaAssumidas, un(' tarefas')),
+    o('casa', 'bhattacharya-classe', 'Tithi Bhattacharya', 'Como não deixar de lado a classe', '2015', '14 dias seguidos com tarefas da casa', 14, c => c.casaSeq, un(' dias')),
     o('casa', 'james', 'Selma James', 'Sexo, raça e classe', '1975', 'Tarefas da casa em 30 dias diferentes', 30, c => c.casaDias, un(' dias')),
     o('casa', 'weeks', 'Kathi Weeks', 'O problema do trabalho', '2011', 'Tarefas da casa em 100 dias diferentes', 100, c => c.casaDias, un(' dias', S_)),
     q('casa', 'davis', 'Angela Davis', 'Invisível, repetitivo, exaustivo, improdutivo, nada criativo: são os adjetivos que melhor definem o trabalho doméstico.', 'Mulheres, raça e classe, 1981',
-      'Divisão justa: num mês com 20 ou mais tarefas registradas, faça pelo menos a metade', 1, c => c.casaMesesJustos),
-    o('casa', 'brenner', 'Johanna Brenner', 'Women and the politics of class', '2000', 'Seis meses de divisão justa', 6, c => c.casaMesesJustos, un(' meses', S_)),
+      'Torne visível: 50 horas de trabalho doméstico registradas', 50, c => Math.floor(c.casaMin / 60), un(' horas')),
+    o('casa', 'brenner', 'Johanna Brenner', 'Women and the politics of class', '2000', '200 horas de trabalho doméstico registradas', 200, c => Math.floor(c.casaMin / 60), un(' horas', S_)),
 
     // CARREIRA
     o('carreira', 'antunes', 'Ricardo Antunes', 'Adeus ao trabalho?', '1995', 'Envie o primeiro currículo', 1, c => c.curriculos),
@@ -532,7 +530,7 @@
   const CHAVE = 'pauta.jogo.visto';
   const lerVisto = () => { try { return JSON.parse(localStorage.getItem(CHAVE)); } catch { return null; } };
   const gravarVisto = v => { try { localStorage.setItem(CHAVE, JSON.stringify(v)); } catch { } };
-  const fotografia = j => ({ xp: j.total, nivel: j.nivel, conq: j.conquistas.filter(q => q.ok).map(q => q.id), perfeito: P.diaCumprido && P.diaCumprido(D.hoje()) === true ? D.hoje() : null });
+  const fotografia = j => { const v = lerVisto() || {}; return { xp: j.total, nivel: j.nivel, nivelMax: Math.max(v.nivelMax || v.nivel || 1, j.nivel), conq: j.conquistas.filter(q => q.ok).map(q => q.id), perfeito: P.diaCumprido && P.diaCumprido(D.hoje()) === true ? D.hoje() : null }; };
   const calmo = () => document.documentElement.dataset.movimento === 'reduzido' || matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   function flash(txt) {
@@ -587,12 +585,10 @@
   function conferir(celebrar) {
     const j = calcular(), v = lerVisto(), agora = fotografia(j);
     if (!v || !Array.isArray(v.conq) || !celebrar) { gravarVisto(agora); datar(j); return; }
-    const ganho = j.total - v.xp;
-    if (ganho > 0) flash(`<b>+${fmt(ganho)} XP</b>`);
-    if (agora.perfeito && v.perfeito !== agora.perfeito) {
-      flash(`Dia perfeito · <b>+${XP.diaPerfeito}</b>`); confete();
-    }
-    if (j.nivel > v.nivel) {
+    // 2.6: celebrações de conquistas, níveis e do dia perfeito (sem o "+XP" a cada marcação)
+    if (agora.perfeito && v.perfeito !== agora.perfeito) { flash(`Dia perfeito · <b>+${XP.diaPerfeito}</b>`); confete(); }
+    agora.nivelMax = Math.max(v.nivelMax || v.nivel || 1, j.nivel);
+    if (j.nivel > Math.max(v.nivel || 1, v.nivelMax || 1)) {
       fila.push({ nivel: j.nivel, rotulo: 'Subiu de nível', titulo: `Nível ${j.nivel} · ${j.titulo}`, texto: `Você acumulou ${fmt(j.total)} XP. Próximo nível em ${fmt(j.prox - j.total)} XP.` });
       if (P.gravarPrefs) setTimeout(() => P.gravarPrefs({ jogo: { ...(S.prefs.jogo || {}), recorde: Math.max(j.total, (S.prefs.jogo && S.prefs.jogo.recorde) || 0) } }), 0);
     }

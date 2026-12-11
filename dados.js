@@ -169,7 +169,8 @@
     }
     async atualizar(t, id, patch) {
       const r = await this._req(`/rest/v1/${t}?id=eq.${encodeURIComponent(id)}`, {
-        metodo: 'PATCH', corpo: { ...patch, atualizado_em: new Date().toISOString() }, cabecalhos: { Prefer: 'return=representation' } });
+        // a tabela areas não tem a coluna atualizado_em (mandar a coluna dava erro 400)
+        metodo: 'PATCH', corpo: t === 'areas' ? { ...patch } : { ...patch, atualizado_em: new Date().toISOString() }, cabecalhos: { Prefer: 'return=representation' } });
       return r[0];
     }
     async remover(t, id) { await this._req(`/rest/v1/${t}?id=eq.${encodeURIComponent(id)}`, { metodo: 'DELETE' }); }

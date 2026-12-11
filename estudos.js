@@ -438,13 +438,13 @@
   let aba = 'hoje';
   function vEstudos() {
     const extras = P.abasEstudos;
-    const abas = [['hoje', 'Hoje'], ['ingles', 'Inglês'], ...extras.map(([v, r]) => [v, r]), ['leitura', 'Leitura'], ['plano', 'Plano']];
-    const fn = { hoje: abaHoje, ingles: abaIngles, leitura: abaLeitura, plano: abaPlano, ...Object.fromEntries(extras.map(([v, , f]) => [v, f])) }[aba] || abaHoje;
+        const fn = { hoje: abaHoje, ingles: abaIngles, leitura: abaLeitura, plano: abaPlano, ...Object.fromEntries(extras.map(([v, , f]) => [v, f])) }[aba] || abaHoje;
     const corpo = fn();
     return P.topo('Estudos', `Hoje: ${fmtMin(P.minutosEstudo(null, D.hoje(), D.hoje()))} de estudo registrados`,
       `<button class="btn" data-acao="estudo-manual">Registrar sem cronômetro</button><button class="btn primario" data-acao="foco-novo">${IC.foco} Começar foco</button>`) +
-      `<div class="seg abas" role="group" aria-label="Seções de estudos">${abas.map(([v, r]) => `<button type="button" data-acao="estudos-aba" data-aba="${v}" aria-pressed="${aba === v}">${r}</button>`).join('')}</div>` + corpo;
+      corpo;
   }
+  P.estudosAba = () => aba;
   P.vistas.estudos = vEstudos;
 
   function blocosDeHoje() {
@@ -637,23 +637,20 @@
   // ------------------------------------------------------------------
   // tela inicial, ajustes, adicionar e ações
   // ------------------------------------------------------------------
-  P.ganchos.hojeCartoes.push(() => {
-    if (!S.prefs.estudos) return '';
-    const bl = blocosDeHoje(), falta = bl.filter(x => x.feito < x.min);
-    const min = P.minutosEstudo(null, D.hoje(), D.hoje()), plan = bl.reduce((a, x) => a + x.min, 0);
-    return `<section class="cartao"><h2>${IC.estudos.replace('<svg', '<svg style="width:20px;height:20px;color:var(--btnb)"')} Estudos hoje <span class="n">${fmtMin(min)}${plan ? ' de ' + fmtMin(plan) : ''}</span></h2>
-      ${falta.length ? `<div class="lista">${falta.slice(0, 3).map(linhaBloco).join('')}</div>` : `<p class="vazio">${bl.length ? 'Plano de hoje cumprido.' : 'Nada planejado para hoje.'}</p>`}
-      <div class="acoes" style="margin-top:8px"><button class="btn primario" data-acao="foco-novo">${IC.foco} Começar foco</button><button class="btn" data-ir="estudos">Ver estudos</button></div></section>`;
-  });
-
-  // à noite, a tela Hoje lembra do livro de cabeceira
-  P.ganchos.hojeCartoes.push(() => {
+  // 2.6: na lista única de Hoje, os blocos do plano e a leitura noturna entram no grupo Estudos
+  P.ganchos.hojeGrupos.push(() => {
+    if (!S.prefs.estudos) return null;
+    const bl = blocosDeHoje(), min = P.minutosEstudo(null, D.hoje(), D.hoje()), plan = bl.reduce((a, x) => a + x.min, 0);
+    const itens = bl.map(x => ({ html: linhaBloco(x), feito: x.feito >= x.min }));
     const l = livrosLit().filter(x => x.dados.status === 'Lendo')[0];
-    if (!l || new Date().getHours() < 19) return '';
-    const hoje = P.paginasLiteratura(D.hoje(), D.hoje());
-    return `<section class="cartao"><h2>${IC.livro.replace('<svg', '<svg style="width:20px;height:20px;color:#6C3FD1"')} Leitura noturna ${hoje ? `<span class="n">${hoje} p. hoje</span>` : ''}</h2>
-      <p style="margin:0 0 8px"><b>${esc(l.dados.titulo)}</b>${l.dados.autor ? ' · ' + esc(l.dados.autor) : ''} · p. ${l.dados.pagina_atual || 0}${l.dados.total_paginas ? ' de ' + l.dados.total_paginas : ''}</p>
-      <div class="acoes"><button class="btn primario" data-acao="lit-registrar" data-id="${l.id}">Registrar páginas</button></div></section>`;
+    if (l && new Date().getHours() >= 19) {
+      const pg = P.paginasLiteratura(D.hoje(), D.hoje());
+      itens.push({ feito: pg > 0, html: `<div class="bloco"><span class="anel">${pg > 0 ? '<span class="ok"></span>' : `<span style="display:grid;place-items:center;width:34px;height:34px;color:#6C3FD1">${IC.livro}</span>`}</span>
+        <div class="corpo" style="flex:1"><div class="titulo">Leitura noturna · ${esc(l.dados.titulo)}</div><div class="meta">${l.dados.autor ? esc(l.dados.autor) + ' · ' : ''}p. ${l.dados.pagina_atual || 0}${l.dados.total_paginas ? ' de ' + l.dados.total_paginas : ''}${pg ? ` · ${pg} p. hoje` : ''}</div></div>
+        <button class="btn pequeno${pg ? '' : ' primario'}" data-acao="lit-registrar" data-id="${l.id}">Registrar páginas</button></div>` });
+    }
+    return { id: 'estudos', titulo: 'Estudos', ic: IC.estudos, cor: '#6161FF', ordem: 20, extra: `<span class="vazio" style="padding:0;font-size:.82rem">${fmtMin(min)}${plan ? ' de ' + fmtMin(plan) : ''}</span>`,
+      itens, vazio: 'Nada planejado para hoje.' };
   });
 
   P.ganchos.ajustes.push(() => {

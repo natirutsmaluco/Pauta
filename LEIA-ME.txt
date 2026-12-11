@@ -2,6 +2,26 @@ PAUTA (v2.5)
 Metas, tarefas, estudos, treinos, alimentação, carreira, bibliografia e edital
 do mestrado. Os dados ficam on-line, então o celular e o computador veem a mesma coisa.
 
+NOVO NA 2.6
+- Menu reorganizado em seções com submenu: Hoje · Agenda (Agenda,
+  Pendências) · Estudos (Hoje dos estudos, Inglês, Processo Civil, Pós
+  Legale, Leitura, Plano, Bibliografia, Edital) · Vida (Corpo, Casa,
+  Hobbies, Carreira) · Progresso (Metas, Conquistas) · Ajustes. No alto de
+  cada página, um menu suspenso troca entre as páginas da mesma seção.
+- Celular: barra com Hoje, Agenda, +, Estudos, Casa e Mais (agrupado).
+- Hoje virou uma lista única do dia: compromissos no topo, bloco
+  "Atrasado" logo abaixo e, depois, Metas do dia, Estudos, Corpo, Casa e
+  Pendências, cada item marcável ali mesmo. Próximos dias ficam recolhidos.
+- Casa: sem rodízio e sem periodicidades prontas. Cada tarefa tem a sua
+  recorrência (dias da semana ou a cada N dias, semanas ou meses, com
+  turnos opcionais). As 46 tarefas antigas viraram sugestões desligadas:
+  toque numa para definir a recorrência e ela entra na rotina.
+- Jogo: cada nível pede o triplo de XP. Conquistas da casa recalibradas
+  (só o seu trabalho conta). Comemorações só para conquistas, níveis e
+  dia perfeito (sem o "+XP" a cada marcação).
+- Corrigido o "Erro ao salvar" (a tabela de áreas não tem a coluna de data
+  de atualização).
+
 NOVO NA 2.5
 - Casa (no menu; no celular, em "Mais"): o trabalho doméstico e de cuidado.
   - Planta ilustrada com os 12 cômodos em 3 andares (2º andar, térreo e

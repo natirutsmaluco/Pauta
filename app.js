@@ -6,7 +6,7 @@
   const { D, esc } = U;
   const $ = (s, r = document) => r.querySelector(s);
   const $$ = (s, r = document) => [...r.querySelectorAll(s)];
-  const VERSAO = '2.5';
+  const VERSAO = '2.6';
 
   const STATUS = ['A fazer', 'Em andamento', 'Feito', 'Adiado'];
   const STATUS_BIB = ['A ler', 'Lendo', 'Lido', 'Fichado'];
@@ -42,17 +42,32 @@
     palavra: svg('<path d="M4 7V5h16v2M9 19h6M12 5v14"/>'),
     hobbies: svg('<path d="M12 3a9 9 0 1 0 0 18c1.1 0 2-.9 2-2 0-.5-.2-1-.5-1.3-.3-.4-.5-.8-.5-1.3 0-1.1.9-2 2-2h2.4A4.6 4.6 0 0 0 21 9.8C21 6 17 3 12 3z"/><circle cx="7.5" cy="11" r="1"/><circle cx="10" cy="7.5" r="1"/><circle cx="15" cy="7.5" r="1"/>'),
     copiar: svg('<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/>'),
-    casa: svg('<path d="M3 11l9-7 9 7"/><path d="M5 9.5V20h14V9.5"/><path d="M10 20v-5h4v5"/>')
+    casa: svg('<path d="M3 11l9-7 9 7"/><path d="M5 9.5V20h14V9.5"/><path d="M10 20v-5h4v5"/>'),
+    vida: svg('<path d="M12 21v-9"/><path d="M12 12C12 7 8.5 4 4 4c0 5 3.5 8 8 8z"/><path d="M12 14c0-4 3-7 8-7 0 4.5-3 7-8 7z"/>'),
+    chev: svg('<path d="m6 9 6 6 6-6"/>')
   };
   // [id, rótulo, aparece na barra do celular]
   const COR_VISTA = { progresso: '#8E1B3A', hoje: '#FDAB3D', metas: '#00C875', calendario: '#579BFC', pendencias: '#A25DDC', estudos: '#6161FF', corpo: '#E2445C', carreira: '#00A9A5', hobbies: '#FF7A00', casa: '#B5651D', bibliografia: '#FF158A', edital: '#0086C0', ajustes: '#676879' };
   const VISTAS = [
-    ['hoje', 'Hoje', true], ['progresso', 'Progresso', false], ['metas', 'Metas', false], ['calendario', 'Agenda', true], ['pendencias', 'Pendências', false],
-    ['estudos', 'Estudos', true], ['corpo', 'Corpo', false], ['carreira', 'Carreira', false], ['hobbies', 'Hobbies', false], ['casa', 'Casa', false],
-    ['bibliografia', 'Bibliografia', false], ['edital', 'Edital', false], ['ajustes', 'Ajustes', false]
+    ['hoje', 'Hoje', true], ['calendario', 'Agenda', true], ['pendencias', 'Pendências', false], ['estudos', 'Estudos', true], ['bibliografia', 'Bibliografia', false], ['edital', 'Edital', false],
+    ['corpo', 'Corpo', false], ['casa', 'Casa', true], ['hobbies', 'Hobbies', false], ['carreira', 'Carreira', false], ['metas', 'Metas', false], ['progresso', 'Conquistas', false], ['ajustes', 'Ajustes', false]
   ];
+  // 2.6: seções com submenu. Itens com "aba" são páginas internas de Estudos.
+  const GRUPOS = () => [
+    { id: 'hoje', r: 'Hoje', ic: 'hoje', itens: [{ v: 'hoje', r: 'Hoje' }] },
+    { id: 'agenda', r: 'Agenda', ic: 'calendario', itens: [{ v: 'calendario', r: 'Agenda' }, { v: 'pendencias', r: 'Pendências' }] },
+    { id: 'estudos', r: 'Estudos', ic: 'estudos', itens: [{ v: 'estudos', aba: 'hoje', r: 'Hoje dos estudos' }, { v: 'estudos', aba: 'ingles', r: 'Inglês' },
+      ...(P.abasEstudos || []).map(([a, r]) => ({ v: 'estudos', aba: a, r })), { v: 'estudos', aba: 'leitura', r: 'Leitura' }, { v: 'estudos', aba: 'plano', r: 'Plano' },
+      { v: 'bibliografia', r: 'Bibliografia' }, { v: 'edital', r: 'Edital' }] },
+    { id: 'vida', r: 'Vida', ic: 'vida', itens: [{ v: 'corpo', r: 'Corpo' }, { v: 'casa', r: 'Casa' }, { v: 'hobbies', r: 'Hobbies' }, { v: 'carreira', r: 'Carreira' }] },
+    { id: 'progresso', r: 'Progresso', ic: 'progresso', itens: [{ v: 'metas', r: 'Metas' }, { v: 'progresso', r: 'Conquistas' }] },
+    { id: 'ajustes', r: 'Ajustes', ic: 'ajustes', itens: [{ v: 'ajustes', r: 'Ajustes' }] }
+  ];
+  const itemAtual = it => it.v === S.vista && (!it.aba || (P.estudosAba ? P.estudosAba() : 'hoje') === it.aba);
+  const grupoDe = v => GRUPOS().find(g => g.itens.some(it => it.v === v));
+  const COR_GRUPO = { hoje: '#FDAB3D', agenda: '#579BFC', estudos: '#6161FF', vida: '#E2445C', progresso: '#8E1B3A', ajustes: '#676879' };
 
-  const P = { versao: 0, vistas: {}, acoes: {}, prefsCampo: {}, ganchos: { hojeTopo: [], hojeCartoes: [], ajustes: [], adicionar: [], semente: [], aoCarregar: [], aposGravar: [], aoRender: [], nav: [] } };
+  const P = { versao: 0, vistas: {}, acoes: {}, prefsCampo: {}, ganchos: { hojeTopo: [], hojeCartoes: [], hojeGrupos: [], ajustes: [], adicionar: [], semente: [], aoCarregar: [], aposGravar: [], aoRender: [], nav: [] } };
   const S = {
     db: null, areas: [], tarefas: [], eventos: [], bibliografia: [], editais: [], metas: [], itens: [], registros: [], prefs: {},
     vista: 'hoje', mapa: new Map(), carregadoEm: 0,
@@ -233,11 +248,14 @@
   // ------------------------------------------------------------------
   // HOJE
   // ------------------------------------------------------------------
+  // 2.6: a tela Hoje é uma lista única do dia. Cada módulo entrega um grupo pelo gancho hojeGrupos:
+  // { id, titulo, ic, cor, ordem, extra, topo, itens: [{ html, atrasado, feito }], rodape, vazio }
   function vHoje() {
     const hoje = D.hoje(), fim7 = D.iso(D.soma(new Date(), 7));
     const abertas = S.tarefas.filter(t => t.status !== 'Feito');
     const atrasadas = abertas.filter(t => t.prazo && t.prazo < hoje).sort(porPrazo);
     const deHoje = abertas.filter(t => t.prazo === hoje).sort(porPrazo);
+    const feitasHoje = S.tarefas.filter(t => t.status === 'Feito' && t.prazo === hoje && (t.concluida_em || '').slice(0, 10) === hoje);
     const prox = abertas.filter(t => t.prazo > hoje && t.prazo <= fim7).sort(porPrazo);
     const semPrazo = abertas.filter(t => !t.prazo);
     const adiante = abertas.filter(t => t.prazo > fim7).sort(porPrazo).slice(0, 4);
@@ -246,39 +264,66 @@
     const datas = [];
     for (const ed of S.editais) for (const dt of ed.datas || []) if (dt.data >= hoje && D.diasEntre(hoje, dt.data) <= 90) datas.push({ ...dt, ed });
     datas.sort((a, b) => a.data.localeCompare(b.data));
-    const lista = (arr, f, vazio) => arr.length ? `<div class="lista">${arr.map(f).join('')}</div>` : `<p class="vazio">${vazio}</p>`;
+    const lista = (arr, f, vazio) => arr.length ? `<div class="lista">${arr.map(f).join('')}</div>` : (vazio ? `<p class="vazio">${vazio}</p>` : '');
+
+    // grupos dos módulos (os do mesmo id se juntam)
+    const grupos = new Map();
+    const juntar = g => { if (!g) return; const x = grupos.get(g.id); if (!x) grupos.set(g.id, { itens: [], ...g, itens: [...(g.itens || [])] });
+      else { x.itens.push(...(g.itens || [])); if (g.rodape) x.rodape = (x.rodape || '') + g.rodape; if (g.topo) x.topo = (x.topo || '') + g.topo; } };
+    P.ganchos.hojeGrupos.forEach(f => { try { const r = f(); (Array.isArray(r) ? r : [r]).forEach(juntar); } catch (e) { console.warn(e); } });
+    juntar({ id: 'pendencias', titulo: 'Pendências', ic: IC.pendencias, cor: COR_VISTA.pendencias, ordem: 60,
+      itens: [...deHoje.map(t => ({ html: linhaTarefa(t) })), ...feitasHoje.map(t => ({ html: linhaTarefa(t), feito: true }))],
+      vazio: 'Nada com prazo para hoje.',
+      rodape: `<form class="rapido" data-form="rapido" aria-label="Adicionar tarefa rápida">
+        <input type="text" name="titulo" placeholder="Nova tarefa…" aria-label="Nova tarefa" required>
+        <select name="area_id" aria-label="Área">${opcoesAreas(primeiraArea())}</select>
+        <input type="date" name="prazo" value="${hoje}" aria-label="Prazo">
+        <button class="btn primario" type="submit">${IC.mais} Adicionar</button></form>` });
+
+    const ordem = [...grupos.values()].sort((a, b) => (a.ordem || 50) - (b.ordem || 50));
+    const tag = g => `<span class="hoje-tag" style="--c:${g.cor || 'var(--mute)'}">${esc(g.titulo.replace(/ do dia$/, ''))}</span>`;
+    const atrasos = [...atrasadas.map(t => `<div class="hoje-atr">${tag({ titulo: 'Pendência', cor: COR_VISTA.pendencias })}${linhaTarefa(t)}</div>`),
+      ...ordem.flatMap(g => g.itens.filter(it => it.atrasado).map(it => `<div class="hoje-atr">${tag(g)}${it.html}</div>`))];
+    let pend = atrasos.length, tot = atrasos.length;
+    const blocoGrupo = g => {
+      const its = g.itens.filter(it => !it.atrasado), p = its.filter(it => !it.feito).length;
+      pend += p; tot += its.length;
+      if (!its.length && !g.rodape && !g.topo) return '';
+      return `<section class="hoje-grupo" aria-label="${esc(g.titulo)}">
+        <h3><span class="nav-ic" style="--c:${g.cor || '#676879'}">${g.ic || ''}</span>${esc(g.titulo)}${its.length ? ` <span class="n">${its.length - p}/${its.length}</span>` : ''}${g.extra ? `<span class="dir">${g.extra}</span>` : ''}</h3>
+        ${g.topo || ''}${its.length ? `<div class="lista">${its.map(it => it.html).join('')}</div>` : (g.vazio ? `<p class="vazio">${g.vazio}</p>` : '')}
+        ${g.rodape ? `<div class="hoje-rodape">${g.rodape}</div>` : ''}</section>`;
+    };
+    const corpoGrupos = ordem.map(blocoGrupo).join('');
 
     const hora = new Date().getHours();
     const saud = hora < 12 ? 'Bom dia' : hora < 18 ? 'Boa tarde' : 'Boa noite';
     const nome = S.prefs.nome ? ', ' + esc(S.prefs.nome) : '';
-    return topo(`${saud}${nome}`, capital(D.longa(new Date())), `<button class="btn" data-acao="novo-evento">${IC.mais} Compromisso</button><button class="btn primario" data-acao="foco-novo">${IC.foco} Começar foco</button>`) +
+    return topo(`${saud}${nome}`, capital(D.longa(new Date())) + (tot ? ` · ${tot - pend} de ${tot} feitos` : ''), `<button class="btn" data-acao="novo-evento">${IC.mais} Compromisso</button><button class="btn primario" data-acao="foco-novo">${IC.foco} Começar foco</button>`) +
       P.ganchos.hojeTopo.map(f => f()).join('') + `
-      <div class="colunas" style="margin-bottom:16px">${P.ganchos.hojeCartoes.map(f => f()).join('')}</div>
-      <h2 style="font-size:1.15rem;margin:22px 0 12px">Tarefas e agenda</h2>
-      <form class="rapido" data-form="rapido" aria-label="Adicionar tarefa rápida">
-        <input type="text" name="titulo" placeholder="Nova tarefa…" aria-label="Nova tarefa" required>
-        <select name="area_id" aria-label="Área">${opcoesAreas(primeiraArea())}</select>
-        <input type="date" name="prazo" value="${hoje}" aria-label="Prazo">
-        <button class="btn primario" type="submit">${IC.mais} Adicionar</button>
-      </form>
-      <div class="colunas">
-        ${atrasadas.length ? `<section class="cartao"><h2><span class="atrasada">Atrasadas</span> <span class="n">${atrasadas.length}</span></h2>${lista(atrasadas, linhaTarefa)}</section>` : ''}
-        <section class="cartao"><h2>Para hoje <span class="n">${deHoje.length + evHoje.length}</span></h2>
-          ${evHoje.length ? `<div class="lista">${evHoje.map(e => linhaEvento(e, hoje)).join('')}</div>` : ''}
-          ${lista(deHoje, linhaTarefa, evHoje.length ? '' : 'Nada com prazo para hoje.')}</section>
-        <section class="cartao"><h2>Próximos 7 dias <span class="n">${prox.length + evProx.length}</span></h2>
-          ${evProx.length ? `<div class="lista">${evProx.map(e => linhaEvento(e, e.inicio.slice(0, 10))).join('')}</div>` : ''}
-          ${lista(prox, linhaTarefa, evProx.length ? '' : 'Semana livre de prazos.')}</section>
-        ${adiante.length ? `<section class="cartao"><h2>Mais adiante</h2>${lista(adiante, linhaTarefa)}</section>` : ''}
-        ${datas.length ? `<section class="cartao"><h2>Edital: próximas datas</h2><div class="lista">${datas.slice(0, 5).map(d => `
-          <div class="item" data-ir="edital"><span class="marcador" style="--c:${d.ed.area_id ? corDe(d.ed.area_id) : '#E2445C'}"></span><div class="corpo"><div class="titulo">${esc(d.rotulo)}</div>
-          <div class="meta">${D.curta(d.data)} · ${D.relativo(d.data)}${d.estimada ? ' · <span class="pilula aviso">estimada</span>' : ''}</div></div></div>`).join('')}</div></section>` : ''}
-        <section class="cartao"><h2>Por área</h2><div class="chips">${S.areas.map(a => {
-          const n = abertas.filter(t => t.area_id === a.id).length;
-          return `<button class="chip" data-acao="ver-area" data-id="${a.id}"><span class="ponto" style="--c:${a.cor}"></span>${esc(a.nome)} <span class="n">${n}</span></button>`;
-        }).join('')}</div>
-        ${semPrazo.length ? `<p class="vazio" style="margin-top:10px">${semPrazo.length} tarefa(s) abertas sem prazo.</p>` : ''}</section>
-      </div>`;
+      <div class="hoje-dia cartao">
+        <section class="hoje-grupo hoje-compromissos" aria-label="Compromissos">
+          <h3><span class="nav-ic" style="--c:${COR_VISTA.calendario}">${IC.calendario}</span>Compromissos <span class="n">${evHoje.length}</span></h3>
+          ${evHoje.length ? `<div class="lista">${evHoje.map(e => linhaEvento(e, hoje)).join('')}</div>` : '<p class="vazio">Nenhum compromisso hoje.</p>'}</section>
+        ${atrasos.length ? `<section class="hoje-grupo hoje-atrasado" aria-label="Atrasado"><h3><span class="nav-ic" style="--c:#E2445C">${IC.sino}</span>Atrasado <span class="n">${atrasos.length}</span></h3><div class="lista">${atrasos.join('')}</div></section>` : ''}
+        ${corpoGrupos}
+      </div>
+      ${P.ganchos.hojeCartoes.length ? `<div class="colunas" style="margin-top:16px">${P.ganchos.hojeCartoes.map(f => f()).join('')}</div>` : ''}
+      <details class="cartao hoje-mais" style="margin-top:16px"><summary><h2 style="display:inline;margin:0">Próximos dias</h2> <span class="n">${prox.length + evProx.length}</span></summary>
+        <div class="colunas" style="margin-top:12px">
+          <section><h3 class="sub">Próximos 7 dias</h3>
+            ${evProx.length ? `<div class="lista">${evProx.map(e => linhaEvento(e, e.inicio.slice(0, 10))).join('')}</div>` : ''}
+            ${lista(prox, linhaTarefa, evProx.length ? '' : 'Semana livre de prazos.')}</section>
+          ${adiante.length ? `<section><h3 class="sub">Mais adiante</h3>${lista(adiante, linhaTarefa)}</section>` : ''}
+          ${datas.length ? `<section><h3 class="sub">Edital: próximas datas</h3><div class="lista">${datas.slice(0, 5).map(d => `
+            <div class="item" data-ir="edital"><span class="marcador" style="--c:${d.ed.area_id ? corDe(d.ed.area_id) : '#E2445C'}"></span><div class="corpo"><div class="titulo">${esc(d.rotulo)}</div>
+            <div class="meta">${D.curta(d.data)} · ${D.relativo(d.data)}${d.estimada ? ' · <span class="pilula aviso">estimada</span>' : ''}</div></div></div>`).join('')}</div></section>` : ''}
+          <section><h3 class="sub">Por área</h3><div class="chips">${S.areas.map(a => {
+            const n = abertas.filter(t => t.area_id === a.id).length;
+            return `<button class="chip" data-acao="ver-area" data-id="${a.id}"><span class="ponto" style="--c:${a.cor}"></span>${esc(a.nome)} <span class="n">${n}</span></button>`;
+          }).join('')}</div>
+          ${semPrazo.length ? `<p class="vazio" style="margin-top:10px">${semPrazo.length} tarefa(s) abertas sem prazo.</p>` : ''}</section>
+        </div></details>`;
   }
 
   // ------------------------------------------------------------------
@@ -1041,23 +1086,56 @@
   // ------------------------------------------------------------------
   // render e eventos
   // ------------------------------------------------------------------
+  const gruposAbertos = () => { try { return JSON.parse(localStorage.getItem('pauta.nav') || '{}'); } catch { return {}; } };
+  function navGrupos() {
+    const ab = gruposAbertos();
+    return GRUPOS().map(g => {
+      const ic = `<span class="nav-ic" style="--c:${COR_GRUPO[g.id]}">${IC[g.ic]}</span>`;
+      if (g.itens.length === 1) return `<button class="nav-btn so-desktop" data-vista="${g.itens[0].v}"${itemAtual(g.itens[0]) ? ' aria-current="page"' : ''}>${ic}<span>${g.r}</span></button>`;
+      const atual = g.itens.some(itemAtual), aberto = ab[g.id] ?? atual;
+      return `<div class="nav-grupo so-desktop${atual ? ' atual' : ''}"><button class="nav-btn nav-cab" data-acao="nav-grupo" data-grupo="${g.id}" aria-expanded="${!!aberto}" aria-controls="ng-${g.id}">${ic}<span>${g.r}</span><span class="nav-chev">${IC.chev}</span></button>
+        <div class="nav-sub" id="ng-${g.id}"${aberto ? '' : ' hidden'}>${g.itens.map(it => `<button class="nav-sub-btn" data-vista="${it.v}"${it.aba ? ` data-aba="${it.aba}"` : ''}${itemAtual(it) ? ' aria-current="page"' : ''}>${esc(it.r)}</button>`).join('')}</div></div>`;
+    }).join('');
+  }
+  // barra do celular: Hoje · Agenda · + · Estudos · Casa · Mais
+  const MOVEL = [['hoje', 'Hoje', 'hoje', ['hoje']], ['calendario', 'Agenda', 'calendario', ['calendario', 'pendencias']], ['estudos', 'Estudos', 'estudos', ['estudos', 'bibliografia', 'edital']], ['casa', 'Casa', 'casa', ['casa']]];
   function renderNav() {
     const nav = $('#nav');
     let h = `<div class="marca"><img src="icon-192.png" alt=""> <span>Pauta</span></div>
       <button class="btn primario so-desktop-add" data-acao="adicionar" style="margin:0 4px 10px">${IC.mais} Adicionar</button>
-      <button type="button" class="nav-nivel oculto" id="nav-nivel" data-acao="ir-conquistas"></button>`;
-    for (const [v, r, movel] of VISTAS) {
-      h += `<button class="nav-btn${movel ? '' : ' so-desktop'}" data-vista="${v}"${S.vista === v ? ' aria-current="page"' : ''}><span class="nav-ic" style="--c:${COR_VISTA[v] || '#676879'}">${IC[v]}</span><span>${r}</span></button>`;
-      if (v === 'calendario') h += `<button class="nav-add" data-acao="adicionar" aria-label="Adicionar">${IC.mais}</button>`;
-    }
+      <button type="button" class="nav-nivel oculto" id="nav-nivel" data-acao="ir-conquistas"></button>
+      <div class="nav-lista">${navGrupos()}</div>`;
+    MOVEL.forEach(([v, r, ic, inclui], k) => {
+      h += `<button class="nav-btn so-movel" data-vista="${v}" data-inclui="${inclui.join(' ')}"${inclui.includes(S.vista) ? ' aria-current="page"' : ''}><span class="nav-ic" style="--c:${COR_VISTA[v]}">${IC[ic]}</span><span>${r}</span></button>`;
+      if (k === 1) h += `<button class="nav-add" data-acao="adicionar" aria-label="Adicionar">${IC.mais}</button>`;
+    });
     h += `<button class="nav-btn nav-mais" data-acao="mais"><span class="nav-ic" style="--c:#676879">${IC.menu}</span><span>Mais</span></button>
       <div class="nav-rodape"><span class="sinc" data-estado="ok"></span></div>`;
     nav.innerHTML = h;
     sinc(S.db.modo === 'demo' ? 'demo' : 'ok');
   }
+  function atualizarNav() {
+    const l = $('#nav .nav-lista'); if (l) l.innerHTML = navGrupos();
+    $$('#nav .so-movel').forEach(b => (b.dataset.inclui || '').split(' ').includes(S.vista) ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'));
+  }
+  function alternarGrupo(id) {
+    const ab = gruposAbertos(), b = $(`#nav [data-grupo="${id}"]`), aberto = b && b.getAttribute('aria-expanded') === 'true';
+    ab[id] = !aberto; localStorage.setItem('pauta.nav', JSON.stringify(ab));
+    if (b) { b.setAttribute('aria-expanded', String(!aberto)); $('#ng-' + id).hidden = aberto; }
+  }
+  function irItem(v, aba) { if (aba && P.acoes['estudos-aba']) P.acoes['estudos-aba']({ aba }); else irPara(v); }
   function folhaMais() {
-    dialogo({ titulo: 'Seções', corpo: `<div class="atalhos">${VISTAS.map(([v, r]) => `<button type="button" class="atalho" data-ir-vista="${v}">${IC[v]}${r}</button>`).join('')}</div>`,
-      aoAbrir: f => f.querySelectorAll('[data-ir-vista]').forEach(b => b.onclick = () => { $('#dlg').close(); irPara(b.dataset.irVista); }) });
+    const corpo = GRUPOS().map(g => `<h3 class="mais-grupo"><span class="nav-ic" style="--c:${COR_GRUPO[g.id]}">${IC[g.ic]}</span>${esc(g.r)}</h3>
+      <div class="mais-itens">${g.itens.map(it => `<button type="button" class="chip${itemAtual(it) ? ' marcado' : ''}" data-ir-vista="${it.v}"${it.aba ? ` data-aba="${it.aba}"` : ''}>${esc(it.r)}</button>`).join('')}</div>`).join('');
+    dialogo({ titulo: 'Seções', corpo: `<div class="mais-folha">${corpo}</div>`,
+      aoAbrir: f => f.querySelectorAll('[data-ir-vista]').forEach(b => b.onclick = () => { $('#dlg').close(); irItem(b.dataset.irVista, b.dataset.aba); }) });
+  }
+  // menu suspenso da seção, no alto de cada página
+  function menuSecao() {
+    const g = grupoDe(S.vista); if (!g || g.itens.length < 2) return '';
+    const at = g.itens.find(itemAtual) || g.itens.find(it => it.v === S.vista);
+    return `<details class="secao-menu"><summary><span class="nav-ic" style="--c:${COR_GRUPO[g.id]}">${IC[g.ic]}</span><span class="sm-g">${esc(g.r)}</span><span class="sm-sep">›</span><b>${esc(at ? at.r : '')}</b><span class="nav-chev">${IC.chev}</span></summary>
+      <div class="secao-op" role="menu">${g.itens.map(it => `<button type="button" role="menuitem" data-acao="ir-item" data-v="${it.v}"${it.aba ? ` data-aba="${it.aba}"` : ''}${itemAtual(it) ? ' aria-current="page"' : ''}>${esc(it.r)}</button>`).join('')}</div></details>`;
   }
   function folhaAdicionar() {
     const op = [
@@ -1076,8 +1154,8 @@
     const main = $('#main');
     const foco = document.activeElement && document.activeElement.dataset && document.activeElement.dataset.filtro;
     const pos = foco ? document.activeElement.selectionStart : null;
-    main.innerHTML = v();
-    $$('.nav-btn').forEach(b => b.dataset.vista === S.vista ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'));
+    main.innerHTML = menuSecao() + v();
+    atualizarNav();
     P.ganchos.aoRender.forEach(f => f());
     if (foco) { const el = main.querySelector(`[data-filtro="${foco}"]`); if (el) { el.focus(); if (pos != null && el.setSelectionRange) try { el.setSelectionRange(pos, pos); } catch {} } }
   }
@@ -1087,8 +1165,10 @@
 
   function ligarEventos() {
     window.addEventListener('hashchange', () => { S.vista = (location.hash.slice(1) || 'hoje'); render(); $('#main').focus({ preventScroll: true }); window.scrollTo(0, 0); });
-    $('#nav').addEventListener('click', ev => { const b = ev.target.closest('[data-vista]'); if (b) return irPara(b.dataset.vista); const a = ev.target.closest('[data-acao]'); if (a) acao(a.dataset.acao, a.dataset, a); });
+    $('#nav').addEventListener('click', ev => { const b = ev.target.closest('[data-vista]'); if (b) return irItem(b.dataset.vista, b.dataset.aba); const a = ev.target.closest('[data-acao]'); if (a) acao(a.dataset.acao, a.dataset, a); });
 
+    document.addEventListener('click', ev => { $$('details.secao-menu[open]').forEach(m => { if (!m.contains(ev.target)) m.open = false; }); });
+    document.addEventListener('keydown', ev => { if (ev.key === 'Escape') $$('details.secao-menu[open]').forEach(m => { m.open = false; m.querySelector('summary').focus(); }); });
     const main = $('#main');
     main.addEventListener('click', async ev => {
       const ac = ev.target.closest('[data-acao]');
@@ -1249,6 +1329,8 @@
       case 'restaurar': return $('#arquivo-oculto').click();
       case 'adicionar': return folhaAdicionar();
       case 'mais': return folhaMais();
+      case 'nav-grupo': return alternarGrupo(d.grupo);
+      case 'ir-item': { const m = el && el.closest('details'); if (m) m.open = false; return irItem(d.v, d.aba); }
       default: if (P.acoes[nome]) return P.acoes[nome](d, el);
     }
   }

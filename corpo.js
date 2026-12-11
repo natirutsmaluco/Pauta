@@ -389,16 +389,18 @@
   // ------------------------------------------------------------------
   // tela inicial, adicionar e ações
   // ------------------------------------------------------------------
-  P.ganchos.hojeCartoes.push(() => {
-    if (!S.prefs.corpo) return '';
+  P.ganchos.hojeGrupos.push(() => {
+    if (!S.prefs.corpo) return null;
     const plan = P.planoTreino(D.hoje()), feito = P.registros('treino', r => r.data === D.hoje())[0];
     const cal = calorias(), tot = somaDia(D.hoje()), pz = P.resumoPeso();
-    return `<section class="cartao"><h2>${IC.corpo.replace('<svg', '<svg style="width:20px;height:20px;color:var(--btnb)"')} Corpo hoje</h2>
-      ${semanaTreinos()}
-      <div class="kpis" style="margin-top:12px"><div class="kpi"><b>${feito ? 'Feito' : plan ? (plan.tipo === 'muaythai' ? 'Muay thai' : 'Treino ' + plan.chave) : 'Descanso'}</b><span>treino de hoje</span></div>
-        <div class="kpi"><b class="num">${tot.kcal}${cal ? '/' + cal.meta : ''}</b><span>kcal</span></div>
-        <div class="kpi"><b class="num">${pz ? fmt(pz.atual) : '—'}</b><span>kg${pz && pz.perdido > 0 ? ` · −${fmt(pz.perdido)}` : ''}</span></div></div>
-      <div class="acoes" style="margin-top:10px">${!feito && plan ? `<button class="btn primario" data-acao="treino-registrar">Registrar treino</button>` : ''}<button class="btn" data-acao="refeicao-nova">${IC.prato} Refeição</button><button class="btn" data-acao="peso-registrar">${IC.peso} Peso</button></div></section>`;
+    const nomeT = plan ? (plan.tipo === 'muaythai' ? 'Muay thai' : 'Treino ' + plan.chave) : 'Descanso';
+    const itens = plan || feito ? [{ feito: !!feito, html: `<div class="bloco"><span class="anel">${feito ? '<span class="ok"></span>' : `<span style="display:grid;place-items:center;width:34px;height:34px;color:#E2445C">${IC.corpo}</span>`}</span>
+      <div class="corpo" style="flex:1"><div class="titulo">${esc(feito ? 'Treino feito' : nomeT)}</div><div class="meta">treino de hoje</div></div>
+      ${!feito && plan ? '<button class="btn pequeno primario" data-acao="treino-registrar">Registrar</button>' : ''}</div>` }] : [];
+    return { id: 'corpo', titulo: 'Corpo', ic: IC.corpo, cor: '#E2445C', ordem: 30,
+      extra: `<span class="vazio" style="padding:0;font-size:.82rem">${tot.kcal}${cal ? '/' + cal.meta : ''} kcal${pz ? ' · ' + fmt(pz.atual) + ' kg' : ''}</span>`,
+      itens, vazio: 'Dia de descanso.',
+      rodape: `<button class="btn pequeno" data-acao="refeicao-nova">${IC.prato} Refeição</button><button class="btn pequeno" data-acao="peso-registrar">${IC.peso} Peso</button>` };
   });
 
   P.ganchos.adicionar.push(
