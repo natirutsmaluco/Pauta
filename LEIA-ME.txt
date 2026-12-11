@@ -2,6 +2,32 @@ PAUTA (v2.5)
 Metas, tarefas, estudos, treinos, alimentação, carreira, bibliografia e edital
 do mestrado. Os dados ficam on-line, então o celular e o computador veem a mesma coisa.
 
+NOVO NA 2.9
+- Roteiro do dia (Hoje › Roteiro do dia): compromissos, expediente e
+  refeições ficam fixos; pendências, blocos do plano de estudos, treino,
+  casa, cartões e leitura noturna são encaixados nos horários livres.
+  Arraste (ou use ▲▼) para mudar a ordem, toque num bloco para mudar a
+  duração ou fixar o horário, veja o que não coube e planeje também o dia
+  seguinte. Os blocos de estudo têm o botão Foco, a tela Hoje mostra
+  "Agora / A seguir" e, com as notificações ligadas, cada bloco avisa ao
+  começar. Ajustes do roteiro: início e fim do dia, expediente (e quais
+  áreas cabem nele), refeições, pausa, horário de treino e de leitura.
+- Equilíbrio (Progresso › Equilíbrio): carga dos próximos 7 dias
+  (comprometido x tempo livre), aviso dos dias acima do limite com
+  sugestões (modo Cheio, mover prazos para o dia mais leve) e check-in de
+  sono e energia em 2 toques (também na tela Hoje), com os padrões dos
+  últimos 60 dias.
+- Escrita acadêmica (Estudos › Escrita acadêmica): projetos com modelos
+  (projeto de mestrado, TCC, artigo, dissertação), partes com metas de
+  palavras, ritmo necessário até o prazo, sessões de escrita (o tempo conta
+  como estudo), obras do projeto com andamento dos fichamentos, citações
+  ABNT prontas para copiar (com página), referências em ABNT e exportação
+  em BibTeX e RIS para Zotero e Mendeley.
+- Sem internet: o app abre com a última cópia guardada no aparelho e
+  guarda o que você fizer numa fila, enviada sozinha quando a conexão
+  volta (e a sessão não cai por falta de rede). Backup semanal automático
+  no seu Supabase, com as 8 cópias mais recentes em Ajustes.
+
 NOVO NA 2.8
 - Captura rápida (topo da tela Hoje, botão + › "Escrever ou falar" ou
   Ctrl+K): escreva ou fale do jeito que vier, como "audiência TRT amanhã

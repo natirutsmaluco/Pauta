@@ -110,7 +110,8 @@
       if (!this._renovando) {
         this._renovando = this._auth('token?grant_type=refresh_token', { refresh_token: this.sessao.refresh_token })
           .then(j => this._guardar(j))
-          .catch(e => { this._guardar(null); if (this.aoSair) this.aoSair(); throw e; })
+          // sem internet não é sessão encerrada: não desloga (o app segue com a cópia local)
+          .catch(e => { if (e instanceof TypeError) throw new Error('Sem conexão com a internet.'); this._guardar(null); if (this.aoSair) this.aoSair(); throw e; })
           .finally(() => { this._renovando = null; });
       }
       return this._renovando;

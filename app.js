@@ -6,7 +6,7 @@
   const { D, esc } = U;
   const $ = (s, r = document) => r.querySelector(s);
   const $$ = (s, r = document) => [...r.querySelectorAll(s)];
-  const VERSAO = '2.8';
+  const VERSAO = '2.9';
 
   const STATUS = ['A fazer', 'Em andamento', 'Feito', 'Adiado'];
   const STATUS_BIB = ['A ler', 'Lendo', 'Lido', 'Fichado'];
@@ -45,23 +45,25 @@
     casa: svg('<path d="M3 11l9-7 9 7"/><path d="M5 9.5V20h14V9.5"/><path d="M10 20v-5h4v5"/>'),
     vida: svg('<path d="M12 21v-9"/><path d="M12 12C12 7 8.5 4 4 4c0 5 3.5 8 8 8z"/><path d="M12 14c0-4 3-7 8-7 0 4.5-3 7-8 7z"/>'),
     chev: svg('<path d="m6 9 6 6 6-6"/>'),
+    roteiro: svg('<rect x="4" y="3" width="16" height="18" rx="2.5"/><path d="M8 8h3M8 12h6M8 16h4"/><path d="M15 7.5l1.2 1.2 2.3-2.4"/>'),
+    equilibrio: svg('<path d="M12 4v16M5 20h14"/><path d="M4 9l3-5 3 5a3 3 0 0 1-6 0zM14 9l3-5 3 5a3 3 0 0 1-6 0z"/><path d="M7 4h10"/>'),
     revisoes: svg('<path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v4h4"/><path d="M12 7v5l3 2"/>')
   };
   // [id, rótulo, aparece na barra do celular]
-  const COR_VISTA = { progresso: '#8E1B3A', hoje: '#FDAB3D', metas: '#00C875', calendario: '#579BFC', pendencias: '#A25DDC', estudos: '#6161FF', corpo: '#E2445C', carreira: '#00A9A5', hobbies: '#FF7A00', casa: '#B5651D', revisoes: '#8E1B3A', bibliografia: '#FF158A', edital: '#0086C0', ajustes: '#676879' };
+  const COR_VISTA = { progresso: '#8E1B3A', hoje: '#FDAB3D', metas: '#00C875', calendario: '#579BFC', pendencias: '#A25DDC', estudos: '#6161FF', corpo: '#E2445C', carreira: '#00A9A5', hobbies: '#FF7A00', casa: '#B5651D', revisoes: '#8E1B3A', roteiro: '#FDAB3D', equilibrio: '#00A9A5', escrita: '#00A9A5', bibliografia: '#FF158A', edital: '#0086C0', ajustes: '#676879' };
   const VISTAS = [
-    ['hoje', 'Hoje', true], ['calendario', 'Agenda', true], ['pendencias', 'Pendências', false], ['estudos', 'Estudos', true], ['bibliografia', 'Bibliografia', false], ['edital', 'Edital', false],
-    ['corpo', 'Corpo', false], ['casa', 'Casa', true], ['hobbies', 'Hobbies', false], ['carreira', 'Carreira', false], ['metas', 'Metas', false], ['revisoes', 'Revisões', false], ['progresso', 'Conquistas', false], ['ajustes', 'Ajustes', false]
+    ['hoje', 'Hoje', true], ['roteiro', 'Roteiro do dia', false], ['calendario', 'Agenda', true], ['pendencias', 'Pendências', false], ['estudos', 'Estudos', true], ['escrita', 'Escrita acadêmica', false], ['bibliografia', 'Bibliografia', false], ['edital', 'Edital', false],
+    ['corpo', 'Corpo', false], ['casa', 'Casa', true], ['hobbies', 'Hobbies', false], ['carreira', 'Carreira', false], ['metas', 'Metas', false], ['revisoes', 'Revisões', false], ['equilibrio', 'Equilíbrio', false], ['progresso', 'Conquistas', false], ['ajustes', 'Ajustes', false]
   ];
   // 2.6: seções com submenu. Itens com "aba" são páginas internas de Estudos.
   const GRUPOS = () => [
-    { id: 'hoje', r: 'Hoje', ic: 'hoje', itens: [{ v: 'hoje', r: 'Hoje' }] },
+    { id: 'hoje', r: 'Hoje', ic: 'hoje', itens: [{ v: 'hoje', r: 'Hoje' }, { v: 'roteiro', r: 'Roteiro do dia' }] },
     { id: 'agenda', r: 'Agenda', ic: 'calendario', itens: [{ v: 'calendario', r: 'Agenda' }, { v: 'pendencias', r: 'Pendências' }] },
     { id: 'estudos', r: 'Estudos', ic: 'estudos', itens: [{ v: 'estudos', aba: 'hoje', r: 'Hoje dos estudos' }, { v: 'estudos', aba: 'ingles', r: 'Inglês' },
       ...(P.abasEstudos || []).map(([a, r]) => ({ v: 'estudos', aba: a, r })), { v: 'estudos', aba: 'leitura', r: 'Leitura' }, { v: 'estudos', aba: 'plano', r: 'Plano' },
-      { v: 'bibliografia', r: 'Bibliografia' }, { v: 'edital', r: 'Edital' }] },
+      { v: 'escrita', r: 'Escrita acadêmica' }, { v: 'bibliografia', r: 'Bibliografia' }, { v: 'edital', r: 'Edital' }] },
     { id: 'vida', r: 'Vida', ic: 'vida', itens: [{ v: 'corpo', r: 'Corpo' }, { v: 'casa', r: 'Casa' }, { v: 'hobbies', r: 'Hobbies' }, { v: 'carreira', r: 'Carreira' }] },
-    { id: 'progresso', r: 'Progresso', ic: 'progresso', itens: [{ v: 'metas', r: 'Metas' }, { v: 'revisoes', r: 'Revisões' }, { v: 'progresso', r: 'Conquistas' }] },
+    { id: 'progresso', r: 'Progresso', ic: 'progresso', itens: [{ v: 'metas', r: 'Metas' }, { v: 'revisoes', r: 'Revisões' }, { v: 'equilibrio', r: 'Equilíbrio' }, { v: 'progresso', r: 'Conquistas' }] },
     { id: 'ajustes', r: 'Ajustes', ic: 'ajustes', itens: [{ v: 'ajustes', r: 'Ajustes' }] }
   ];
   const itemAtual = it => it.v === S.vista && (!it.aba || (P.estudosAba ? P.estudosAba() : 'hoje') === it.aba);
@@ -101,7 +103,8 @@
     const el = $('.sinc'); if (!el) return;
     if (S.db && S.db.modo === 'demo') estado = 'demo';
     el.dataset.estado = estado;
-    el.textContent = { ok: 'Sincronizado', salvando: 'Salvando…', erro: 'Erro ao salvar', demo: 'Modo demonstração' }[estado] || '';
+    el.textContent = { ok: 'Sincronizado', salvando: 'Salvando…', erro: 'Erro ao salvar', demo: 'Modo demonstração', offline: 'Sem internet · salvo neste aparelho' }[estado] || '';
+    if (estado === 'offline' && P.filaPendentes && P.filaPendentes()) el.textContent = `Sem internet · ${P.filaPendentes()} alteração(ões) para enviar`;
   }
 
   function baixar(nome, conteudo, tipo) {
@@ -1101,7 +1104,7 @@
     }).join('');
   }
   // barra do celular: Hoje · Agenda · + · Estudos · Casa · Mais
-  const MOVEL = [['hoje', 'Hoje', 'hoje', ['hoje']], ['calendario', 'Agenda', 'calendario', ['calendario', 'pendencias']], ['estudos', 'Estudos', 'estudos', ['estudos', 'bibliografia', 'edital']], ['casa', 'Casa', 'casa', ['casa']]];
+  const MOVEL = [['hoje', 'Hoje', 'hoje', ['hoje', 'roteiro']], ['calendario', 'Agenda', 'calendario', ['calendario', 'pendencias']], ['estudos', 'Estudos', 'estudos', ['estudos', 'escrita', 'bibliografia', 'edital']], ['casa', 'Casa', 'casa', ['casa']]];
   function renderNav() {
     const nav = $('#nav');
     let h = `<div class="marca"><img src="icon-192.png" alt=""> <span>Pauta</span></div>

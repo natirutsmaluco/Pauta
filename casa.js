@@ -169,6 +169,10 @@
   // nomes das tarefas de um dia (para os avisos): hoje inclui as atrasadas e tira as já feitas
   P.casaDoDia = iso => iso === hoje() ? ocorrencias(hoje()).filter(o => !feitoHoje(o.t, o.turno)).map(o => o.t.dados.nome + (o.turno ? ' (' + TURNOS[o.turno].toLowerCase() + ')' : ''))
     : tarefas().filter(t => previstas(t, iso, iso).length).map(t => t.dados.nome);
+  // tarefas de um dia com minutos (para o roteiro e a carga da semana)
+  P.casaTarefasDoDia = iso => iso === hoje()
+    ? ocorrencias(hoje()).map(o => ({ id: o.t.id, nome: o.t.dados.nome + (o.turno ? ' (' + TURNOS[o.turno].toLowerCase() + ')' : ''), minutos: Number(o.t.dados.minutos) || 15, turno: o.turno, feito: feitoHoje(o.t, o.turno) }))
+    : tarefas().flatMap(t => previstas(t, iso, iso).length ? (turnosDe(t).length ? turnosDe(t) : [null]).map(tu => ({ id: t.id, nome: t.dados.nome + (tu ? ' (' + TURNOS[tu].toLowerCase() + ')' : ''), minutos: Number(t.dados.minutos) || 15, turno: tu, feito: false })) : []);
   // para a lista única da tela Hoje
   P.casaItensHoje = () => {
     const h = hoje();
