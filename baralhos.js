@@ -1,5 +1,5 @@
 // =====================================================================
-// PAUTA · baralhos de inglês com repetição espaçada (no estilo do Anki)
+// PAUTA · baralhos com repetição espaçada (no estilo do Anki): inglês e Direito
 // Cartões com frase, tradução, trechos destacados e áudio; revisão com
 // Errei / Difícil / Bom / Fácil; importação das aulas do curso do Mairo
 // Vergara (áudios numerados das frases + PDF "Texto linha a linha").
@@ -18,8 +18,27 @@
 
   const baralhos = () => P.itens('baralho').sort((a, b) => (a.dados.ordem ?? 0) - (b.dados.ordem ?? 0) || (a.criado_em || '').localeCompare(b.criado_em || ''));
   const cartoes = id => P.itens('cartao').filter(c => !id || c.dados.baralho_id === id).sort((a, b) => (a.dados.ordem ?? 0) - (b.dados.ordem ?? 0));
-  const cfgDe = b => ({ ...CFG, ...((b && b.dados.cfg) || {}) });
+  const cfgDe = b => ({ ...CFG, ...(materiaDe(b) !== 'ingles' ? { novos: 20 } : {}), ...((b && b.dados.cfg) || {}) });
   const deckDe = c => baralhos().find(b => b.id === c.dados.baralho_id);
+  // 2.7: matérias. Baralhos sem matéria são os de inglês (os importados do curso).
+  const materiaDe = b => (b && b.dados.materia) || 'ingles';
+  const daMateria = m => baralhos().filter(b => materiaDe(b) === m);
+  const trilhaDe = b => (b && b.dados.trilha) || (materiaDe(b) === 'ingles' ? 'ingles' : 'direito');
+  const VINCULOS = [['direito', 'Pós Legale · Advocacia Trabalhista'], ['processo', 'Pós Processo Civil (PUC-SP)'], ['mestrado', 'Mestrado e TCC'], ['outro', 'Outro estudo de Direito']];
+  // lacunas: [[resposta]] ou [[resposta::dica]]; cada lacuna vira um cartão
+  const RE_LAC = /\[\[([\s\S]+?)\]\]/g;
+  const lacunas = t => [...(t || '').matchAll(RE_LAC)].map(m => m[1]);
+  const texto = t => esc(t || '').replace(/\n/g, '<br>');
+  function mostrarLacuna(t, alvo, revelar) {
+    let k = -1, out = '', ult = 0;
+    for (const m of (t || '').matchAll(RE_LAC)) {
+      k++; out += esc(t.slice(ult, m.index)); ult = m.index + m[0].length;
+      const [resp, dica] = m[1].split('::');
+      out += k === alvo ? (revelar ? `<mark class="lac">${esc(resp)}</mark>` : `<span class="lac">[${esc(dica || '…')}]</span>`) : esc(resp);
+    }
+    return (out + esc((t || '').slice(ult))).replace(/\n/g, '<br>');
+  }
+  const resumoCartao = c => c.dados.lacuna ? mostrarLacuna(c.dados.lacuna.texto, c.dados.lacuna.i, false) : texto(c.dados.frente);
 
   // ------------------------------------------------------------------
   // tempo do Anki
@@ -126,7 +145,7 @@
   let sessao = null;
   function estudar(ids) {
     ids = (ids && ids.length ? ids : baralhos().map(b => b.id)).filter(id => cartoes(id).length);
-    if (!ids.length) { P.toast('Nenhum cartão para estudar. Importe uma aula ou crie uma frase.'); return; }
+    if (!ids.length) { P.toast('Nenhum cartão para estudar ainda.'); return; }
     const agora = Date.now(), fim = fimDia();
     const aprend = [], rev = [], novos = [];
     for (const id of ids) {
@@ -141,7 +160,7 @@
     }
     rev.sort((a, b) => venceDe(a) - venceDe(b));
     if (!aprend.length && !rev.length && !novos.length) { P.toast('Tudo revisado por hoje. Volte amanhã.'); return; }
-    sessao = { ids, aprend, rev, novos, atual: null, verso: false, inicio: Date.now(), feitos: 0, acertos: 0, novosFeitos: {}, desfazer: [], lento: false, salvos: 0 };
+    sessao = { ids, aprend, rev, novos, porTrilha: {}, atual: null, verso: false, inicio: Date.now(), feitos: 0, acertos: 0, novosFeitos: {}, desfazer: [], lento: false, salvos: 0 };
     abrirTela(); proximo();
   }
   const cartao = id => P.itens('cartao').find(c => c.id === id);
@@ -191,10 +210,10 @@
     if (a === 'tocar') return tocarAtual();
     if (a === 'lento') { sessao.lento = !sessao.lento; desenhar(); return tocarAtual(); }
     if (a === 'desfazer') return desfazer();
-    if (a === 'editar') { const c = cartao(sessao.atual); fecharTela(); return editarCartao(c, () => { abrirTela(); desenhar(); }); }
+    if (a === 'editar') { const c = cartao(sessao.atual); fecharTela(); return editarQualquer(c, () => { abrirTela(); if (cartao(sessao.atual)) desenhar(); else proximo(); }); }
     if (a === 'sair') return terminar();
   }
-  const tocarAtual = () => { const c = cartao(sessao.atual); if (c) tocar(c.dados.audio, c.dados.frente, sessao.lento); };
+  const tocarAtual = () => { const c = cartao(sessao.atual); if (c && materiaDe(deckDe(c)) === 'ingles') tocar(c.dados.audio, c.dados.frente, sessao.lento); };
   function virar() {
     sessao.verso = true; desenhar();
     const c = cartao(sessao.atual), modo = cfgDe(deckDe(c)).frente;
@@ -204,6 +223,7 @@
   function desenhar(entrando) {
     const s = sessao, c = cartao(s.atual); if (!c) return;
     const b = deckDe(c), cfg = cfgDe(b), d = c.dados, modo = cfg.frente;
+    if (materiaDe(b) !== 'ingles') return desenharTexto(s, c, b, cfg);
     const frase = `<p class="anki-en" lang="en">${realce(d.frente, d.destaques)}</p>`;
     const trad = `<p class="anki-pt">${realce(d.verso, d.destaques_pt)}</p>`;
     const frente = modo === 'audio' ? `<p class="anki-dica">Escute e tente entender antes de virar.</p>` : modo === 'traducao' ? trad : frase;
@@ -225,6 +245,25 @@
     if (entrando && modo !== 'traducao') tocarAtual();
   }
 
+  // cartões de texto (Direito): pergunta e resposta ou lacunas, sem áudio
+  function desenharTexto(s, c, b, cfg) {
+    const d = c.dados, lac = d.lacuna, agora = Date.now();
+    const frente = lac ? mostrarLacuna(lac.texto, lac.i, false) : texto(d.frente);
+    const verso = lac ? mostrarLacuna(lac.texto, lac.i, true) : texto(d.verso);
+    P.$('#anki').innerHTML = `<div class="anki-topo">
+        <button class="btn pequeno" data-anki="sair" aria-label="Encerrar revisão">✕</button>
+        <div class="anki-deck">${esc(b ? b.dados.nome : '')}</div>
+        <div class="anki-cont" aria-label="Novos, aprendendo e revisões que faltam"><span class="c-novo">${s.novos.length}</span> <span class="c-aprend">${s.aprend.length}</span> <span class="c-rev">${s.rev.length}</span></div></div>
+      <div class="anki-cartao anki-texto${s.verso ? ' virado' : ''}">
+        <div class="anki-frente"><p class="anki-q">${s.verso && lac ? verso : frente}</p></div>
+        ${s.verso ? `${lac ? '' : `<hr><div class="anki-verso"><div class="anki-a">${verso}</div></div>`}${d.fonte ? `<p class="anki-fonte">${esc(d.fonte)}</p>` : ''}${d.notas ? `<p class="anki-nota">${texto(d.notas)}</p>` : ''}` : ''}
+      </div>
+      <div class="anki-base">${s.verso
+        ? `<div class="anki-notas">${NOTAS.map(([n, r]) => { const prev = agendar(d.srs, n, cfg, agora, true); return `<button class="btn anki-n${n}" data-anki="nota" data-n="${n}"><small>${rotuloIntervalo(prev.vence - agora, prev.vence)}</small><b>${r}</b></button>`; }).join('')}</div>`
+        : `<button class="btn primario anki-virar" data-anki="virar">Mostrar resposta <small>espaço</small></button>`}
+        <div class="anki-rodape"><button class="btn pequeno" data-anki="desfazer"${s.desfazer.length ? '' : ' disabled'}>Desfazer</button><span class="vazio" style="padding:0">${s.feitos} revisado(s) · espaço vira · 1 a 4 respondem</span><button class="btn pequeno" data-anki="editar">Editar</button></div></div>`;
+  }
+
   async function responder(nota) {
     const s = sessao, c = cartao(s.atual); if (!c || !s.verso) return;
     const cfg = cfgDe(deckDe(c)), antes = c.dados.srs || { estado: 'novo' };
@@ -233,12 +272,14 @@
     s.desfazer.push({ id: c.id, srs: antes, novo, nota });
     if (s.desfazer.length > 20) s.desfazer.shift();
     s.feitos++; if (nota > 1) s.acertos++;
+    const tr = trilhaDe(deckDe(c)); s.porTrilha[tr] = (s.porTrilha[tr] || 0) + 1; u_tr(s, c.id, tr);
     if (novo) s.novosFeitos[c.dados.baralho_id] = (s.novosFeitos[c.dados.baralho_id] || 0) + 1;
     if (srs.estado !== 'revisao' && srs.vence < fimDia()) s.aprend.push(c.id);
     await salvarSrs(c, srs);
     if (s.feitos - s.salvos >= 10) await salvarDia();
     proximo();
   }
+  function u_tr(s, id, tr) { const u = s.desfazer[s.desfazer.length - 1]; if (u && u.id === id) u.tr = tr; }
   async function salvarSrs(c, srs) {
     const dados = { ...c.dados, srs };
     c.dados = dados; // atualiza já a cópia local
@@ -249,7 +290,7 @@
     const c = cartao(u.id); if (!c) return;
     s.aprend = s.aprend.filter(x => x !== u.id);
     if (s.atual && s.atual !== u.id) { const atual = cartao(s.atual), st = (atual && atual.dados.srs || {}).estado; (!st || st === 'novo' ? s.novos : st === 'revisao' ? s.rev : s.aprend).unshift(s.atual); }
-    s.feitos--; if (u.nota > 1) s.acertos--; if (u.novo) s.novosFeitos[c.dados.baralho_id]--;
+    s.feitos--; if (u.nota > 1) s.acertos--; if (u.tr && s.porTrilha[u.tr]) s.porTrilha[u.tr]--; if (u.novo) s.novosFeitos[c.dados.baralho_id]--;
     await salvarSrs(c, u.srs);
     s.atual = u.id; s.verso = true; desenhar();
   }
@@ -270,17 +311,23 @@
     fecharTela();
     await salvarDia();
     const min = Math.round((Date.now() - s.inicio) / MIN);
-    if (min >= 1 && s.feitos) { try { await P.registrar('estudo', D.hoje(), { trilha: 'ingles', minutos: min, titulo: `Baralhos: ${s.feitos} cartões` }); } catch {} }
+    if (min >= 1 && s.feitos) {
+      const tot = Object.values(s.porTrilha).reduce((a, x) => a + x, 0) || 1;
+      for (const [tr, n] of Object.entries(s.porTrilha)) {
+        const m = Math.round(min * n / tot);
+        if (n > 0 && m >= 1) { try { await P.registrar('estudo', D.hoje(), { trilha: tr, minutos: m, titulo: tr === 'ingles' ? `Baralhos: ${n} cartões` : `Cartões de Direito: ${n}` }); } catch {} }
+      }
+    }
     sessao = null; P.render();
-    if (s.feitos) P.toast(`${s.feitos} cartão(ões) revisado(s) em ${Math.max(1, min)} min · ${Math.round(100 * s.acertos / s.feitos)}% de acerto.${P.ankiPendentes() ? '' : ' Tudo em dia.'}`);
+    if (s.feitos) P.toast(`${s.feitos} cartão(ões) revisado(s) em ${Math.max(1, min)} min · ${Math.round(100 * s.acertos / Math.max(1, s.feitos))}% de acerto.${P.ankiPendentes() ? '' : ' Tudo em dia.'}`);
   }
 
   // ------------------------------------------------------------------
   // seção na aba Inglês
   // ------------------------------------------------------------------
   function secao() {
-    const bs = baralhos(), tot = somaContagem(bs.map(b => b.id));
-    const todos = P.itens('cartao'), maduras = todos.filter(c => situacao(c) === 'madura').length;
+    const bs = daMateria('ingles'), tot = somaContagem(bs.map(b => b.id)), ids = new Set(bs.map(b => b.id));
+    const todos = P.itens('cartao').filter(c => ids.has(c.dados.baralho_id)), maduras = todos.filter(c => situacao(c) === 'madura').length;
     const r = registroDia();
     return `<section class="cartao" style="grid-column:1/-1"><h2>Baralhos <span class="n">${todos.length} cartões</span>
         <span class="dir"><button class="btn pequeno" data-acao="anki-importar">${IC.mais} Importar aula</button><button class="btn pequeno" data-acao="anki-frase">${IC.mais} Frase</button></span></h2>
@@ -291,26 +338,31 @@
           <span class="c-novo num">${k.novos}</span><span class="c-aprend num">${k.aprend}</span><span class="c-rev num">${k.rev}</span>
           <button class="btn pequeno${k.novos + k.aprend + k.rev ? ' primario' : ''}" data-acao="anki-estudar" data-id="${b.id}"${k.novos + k.aprend + k.rev ? '' : ' disabled'}>Estudar</button></div>`; }).join('')}
         </div>
-        <div class="acoes" style="margin-top:12px"><button class="btn primario" data-acao="anki-estudar"${tot.novos + tot.aprend + tot.rev ? '' : ' disabled'}>${IC.play || '▶'} Estudar tudo (${tot.novos + tot.aprend + tot.rev})</button></div>`
+        <div class="acoes" style="margin-top:12px"><button class="btn primario" data-acao="anki-estudar" data-materia="ingles"${tot.novos + tot.aprend + tot.rev ? '' : ' disabled'}>${IC.play || '▶'} Estudar tudo (${tot.novos + tot.aprend + tot.rev})</button></div>`
       : `<p class="vazio">Nenhum baralho ainda. Use “Importar aula” com os áudios numerados das frases (por exemplo, “001 There was once.mp3”) e o PDF “Texto linha a linha” da aula.</p>`}
     </section>`;
   }
   P.secaoBaralhos = secao;
 
   P.ganchos.hojeGrupos.push(() => {
-    if (!baralhos().length) return null;
-    const t = somaContagem(baralhos().map(b => b.id)), n = t.novos + t.aprend + t.rev;
-    return { id: 'estudos', titulo: 'Estudos', ic: P.IC.estudos, cor: '#6161FF', ordem: 20, itens: [{ feito: !n, html: `<div class="bloco"><span class="anel">${n ? `<span style="display:grid;place-items:center;width:34px;height:34px;color:#6161FF">${P.IC.palavra}</span>` : '<span class="ok"></span>'}</span>
-      <div class="corpo" style="flex:1"><div class="titulo">Inglês · baralhos</div><div class="meta">${n ? `<span class="c-novo num">${t.novos}</span> novo(s) · <span class="c-aprend num">${t.aprend}</span> aprendendo · <span class="c-rev num">${t.rev}</span> para revisar` : 'Tudo revisado hoje.'}</div></div>
-      ${n ? '<button class="btn pequeno primario" data-acao="anki-estudar">Estudar</button>' : ''}</div>` }] };
+    const itens = Object.entries(MATERIAS_ROT).map(([m, rot]) => {
+      const bs = daMateria(m); if (!bs.length) return null;
+      const t = somaContagem(bs.map(b => b.id)), n = t.novos + t.aprend + t.rev;
+      return { feito: !n, html: `<div class="bloco"><span class="anel">${n ? `<span style="display:grid;place-items:center;width:34px;height:34px;color:${m === 'ingles' ? '#6161FF' : '#579BFC'}">${m === 'ingles' ? P.IC.palavra : P.IC.livro}</span>` : '<span class="ok"></span>'}</span>
+        <div class="corpo" style="flex:1"><div class="titulo">${rot}</div><div class="meta">${n ? `<span class="c-novo num">${t.novos}</span> novo(s) · <span class="c-aprend num">${t.aprend}</span> aprendendo · <span class="c-rev num">${t.rev}</span> para revisar` : 'Tudo revisado hoje.'}</div></div>
+        ${n ? `<button class="btn pequeno primario" data-acao="anki-estudar" data-materia="${m}">Estudar</button>` : ''}</div>` };
+    }).filter(Boolean);
+    return itens.length ? { id: 'estudos', titulo: 'Estudos', ic: P.IC.estudos, cor: '#6161FF', ordem: 20, itens } : null;
   });
+
+  const MATERIAS_ROT = { ingles: 'Inglês · baralhos', direito: 'Cartões de Direito' };
 
   // ------------------------------------------------------------------
   // baralho: detalhes, cartões, história e ajustes
   // ------------------------------------------------------------------
   function verBaralho(id) {
     const b = baralhos().find(x => x.id === id); if (!b) return;
-    const d = b.dados, cs = cartoes(id), k = contagem(id), cfg = cfgDe(b);
+    const d = b.dados, cs = cartoes(id), k = contagem(id), cfg = cfgDe(b), ing = materiaDe(b) === 'ingles';
     const por = s => cs.filter(c => situacao(c) === s).length;
     const prox7 = [...Array(7)].map((_, i) => cs.filter(c => { const s = c.dados.srs || {}; return s.estado === 'revisao' && s.vence >= inicioDia() + i * DIA && s.vence < inicioDia() + (i + 1) * DIA; }).length);
     P.dialogo({
@@ -323,24 +375,26 @@
         ${d.texto ? `<details style="margin-top:8px"><summary class="vazio" style="cursor:pointer;padding:0">Texto para treinamento</summary><p lang="en" style="line-height:1.6">${esc(d.texto)}</p></details>` : ''}
         <h3 style="font-size:.95rem;margin:14px 0 6px">Cartões</h3>
         <div class="lista">${cs.map(c => { const s = c.dados.srs || {}, st = ROT_SIT[situacao(c)];
-          return `<div class="item"><button type="button" class="btn pequeno" data-x="ouvir" data-id="${c.id}" aria-label="Ouvir">▶</button><div class="corpo" data-x="editar" data-id="${c.id}" style="cursor:pointer"><div class="titulo" lang="en">${realce(c.dados.frente, c.dados.destaques)}</div>
-            <div class="meta">${esc(c.dados.verso || '')}</div><div class="meta"><span class="pilula ${st[1]}">${st[0]}</span>${s.estado === 'revisao' ? ` · volta ${D.relativo(D.iso(new Date(s.vence)))} · intervalo ${s.ivl} d` : ''}${s.lapsos ? ` · ${s.lapsos} erro(s)` : ''}</div></div></div>`; }).join('') || '<p class="vazio">Sem cartões.</p>'}</div>
+          return `<div class="item">${ing ? `<button type="button" class="btn pequeno" data-x="ouvir" data-id="${c.id}" aria-label="Ouvir">▶</button>` : ''}<div class="corpo" data-x="editar" data-id="${c.id}" style="cursor:pointer"><div class="titulo"${ing ? ' lang="en"' : ''}>${ing ? realce(c.dados.frente, c.dados.destaques) : resumoCartao(c)}</div>
+            <div class="meta">${ing ? esc(c.dados.verso || '') : c.dados.lacuna ? esc((lacunas(c.dados.lacuna.texto)[c.dados.lacuna.i] || '').split('::')[0]) : esc((c.dados.verso || '').slice(0, 140))}${!ing && c.dados.fonte ? ` · <i>${esc(c.dados.fonte)}</i>` : ''}</div><div class="meta"><span class="pilula ${st[1]}">${st[0]}</span>${s.estado === 'revisao' ? ` · volta ${D.relativo(D.iso(new Date(s.vence)))} · intervalo ${s.ivl} d` : ''}${s.lapsos ? ` · ${s.lapsos} erro(s)` : ''}</div></div></div>`; }).join('') || '<p class="vazio">Sem cartões.</p>'}</div>
         <details style="margin-top:14px"><summary style="cursor:pointer;font-weight:600">Ajustes do baralho</summary>
           <div class="lado" style="margin-top:8px"><label class="campo"><span>Nome</span><input type="text" name="nome" value="${esc(d.nome)}"></label><label class="campo"><span>Origem</span><input type="text" name="origem" value="${esc(d.origem || '')}"></label></div>
           <div class="lado"><label class="campo"><span>Novos por dia</span><input type="number" min="0" max="200" name="novos" value="${cfg.novos}"></label>
-            <label class="campo"><span>Frente do cartão</span><select name="frente">${Object.entries(FRENTES).map(([v, r]) => `<option value="${v}"${cfg.frente === v ? ' selected' : ''}>${r}</option>`).join('')}</select></label></div>
+            ${ing ? `<label class="campo"><span>Frente do cartão</span><select name="frente">${Object.entries(FRENTES).map(([v, r]) => `<option value="${v}"${cfg.frente === v ? ' selected' : ''}>${r}</option>`).join('')}</select></label>`
+              : `<label class="campo"><span>Conta como estudo de</span><select name="trilha">${VINCULOS.map(([v, r]) => `<option value="${v}"${trilhaDe(b) === v ? ' selected' : ''}>${r}</option>`).join('')}</select></label>`}</div>
         </details>`,
-      rodape: `<div class="esq"><button class="btn perigo" type="button" data-x="apagar">Excluir baralho</button></div><button class="btn" type="button" data-x="frase">${IC.mais} Frase</button><button class="btn" value="ok">Salvar ajustes</button><button class="btn primario" type="button" data-x="estudar"${k.novos + k.aprend + k.rev ? '' : ' disabled'}>Estudar (${k.novos + k.aprend + k.rev})</button>`,
+      rodape: `<div class="esq"><button class="btn perigo" type="button" data-x="apagar">Excluir baralho</button></div>${ing ? '' : `<button class="btn" type="button" data-x="lote">Importar em lote</button>`}<button class="btn" type="button" data-x="frase">${IC.mais} ${ing ? 'Frase' : 'Cartão'}</button><button class="btn" value="ok">Salvar ajustes</button><button class="btn primario" type="button" data-x="estudar"${k.novos + k.aprend + k.rev ? '' : ' disabled'}>Estudar (${k.novos + k.aprend + k.rev})</button>`,
       aoAbrir: f => {
         const fecha = fn => () => { P.$('#dlg').close(); setTimeout(fn, 60); };
         f.querySelector('[data-x=estudar]').onclick = fecha(() => estudar([id]));
-        f.querySelector('[data-x=frase]').onclick = fecha(() => editarCartao(null, null, id));
+        f.querySelector('[data-x=frase]').onclick = fecha(() => ing ? editarCartao(null, null, id) : editarCartaoTexto(null, () => verBaralho(id), id));
+        const lt = f.querySelector('[data-x=lote]'); if (lt) lt.onclick = fecha(() => importarLote(id));
         f.querySelectorAll('[data-x=ouvir]').forEach(el => el.onclick = () => { const c = cartao(el.dataset.id); tocar(c.dados.audio, c.dados.frente); });
-        f.querySelectorAll('[data-x=editar]').forEach(el => el.onclick = fecha(() => editarCartao(cartao(el.dataset.id), () => verBaralho(id))));
+        f.querySelectorAll('[data-x=editar]').forEach(el => el.onclick = fecha(() => editarQualquer(cartao(el.dataset.id), () => verBaralho(id))));
         f.querySelectorAll('[data-x=historia]').forEach(el => el.onclick = () => tocar(d.historia[Number(el.dataset.i)].caminho));
         const parar = f.querySelector('[data-x=parar]'); if (parar) parar.onclick = () => tocador.pause();
         f.querySelector('[data-x=apagar]').onclick = async () => {
-          if (!await P.confirmar(`Excluir o baralho “${d.nome}”, os ${cs.length} cartões e os áudios? Não dá para desfazer.`, 'Excluir')) return;
+          if (!await P.confirmar(`Excluir o baralho “${d.nome}” e os ${cs.length} cartões${ing ? ' e os áudios' : ''}? Não dá para desfazer.`, 'Excluir')) return;
           P.sinc('salvando');
           try {
             for (const c of cs) { if (c.dados.audio) S.db.removerArquivo(c.dados.audio).catch(() => {}); await S.db.remover('itens', c.id); }
@@ -352,7 +406,8 @@
       },
       aoEnviar: async f => {
         const g = n => f.elements[n].value;
-        await P.salvarItem('baralho', { ...d, nome: g('nome').trim() || d.nome, origem: g('origem').trim(), cfg: { ...(d.cfg || {}), novos: Math.max(0, Number(g('novos')) || 0), frente: g('frente') } }, id);
+        await P.salvarItem('baralho', { ...d, nome: g('nome').trim() || d.nome, origem: g('origem').trim(), ...(ing ? {} : { trilha: g('trilha') }),
+          cfg: { ...(d.cfg || {}), novos: Math.max(0, Number(g('novos')) || 0), ...(ing ? { frente: g('frente') } : {}) } }, id);
         P.toast('Baralho salvo.');
       }
     });
@@ -554,11 +609,198 @@
   }
 
   // ------------------------------------------------------------------
+  // 2.7 · cartões de Direito: pergunta e resposta ou lacunas
+  // ------------------------------------------------------------------
+  const editarQualquer = (c, depois) => materiaDe(deckDe(c)) === 'ingles' ? editarCartao(c, depois) : editarCartaoTexto(c, depois);
+  const uid = () => (crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2));
+
+  function listaDecks(bs) {
+    return `<div class="anki-lista">
+      <div class="anki-linha cab"><span>Baralho</span><span class="c-novo" title="Novos">Novos</span><span class="c-aprend" title="Aprendendo">Aprend.</span><span class="c-rev" title="Revisar">Revisar</span><span></span></div>
+      ${bs.map(b => { const k = contagem(b.id), n = k.novos + k.aprend + k.rev; return `<div class="anki-linha"><button class="link" data-acao="anki-baralho" data-id="${b.id}"><b>${esc(b.dados.nome)}</b><small class="vazio">${cartoes(b.id).length} cartões · ${esc((VINCULOS.find(v => v[0] === trilhaDe(b)) || [, ''])[1])}</small></button>
+        <span class="c-novo num">${k.novos}</span><span class="c-aprend num">${k.aprend}</span><span class="c-rev num">${k.rev}</span>
+        <button class="btn pequeno${n ? ' primario' : ''}" data-acao="anki-estudar" data-id="${b.id}"${n ? '' : ' disabled'}>Estudar</button></div>`; }).join('')}</div>`;
+  }
+  function abaDireito() {
+    const bs = daMateria('direito'), tot = somaContagem(bs.map(b => b.id)), n = tot.novos + tot.aprend + tot.rev;
+    const ids = new Set(bs.map(b => b.id)), cs = P.itens('cartao').filter(c => ids.has(c.dados.baralho_id));
+    const maduras = cs.filter(c => situacao(c) === 'madura').length, r = registroDia();
+    return `<div class="colunas duas">
+      <section class="cartao" style="grid-column:1/-1"><h2>Cartões de Direito <span class="n">${cs.length} cartões</span>
+        <span class="dir"><button class="btn pequeno" data-acao="dir-baralho-novo">${IC.mais} Baralho</button><button class="btn pequeno" data-acao="dir-lote">Importar em lote</button><button class="btn pequeno primario" data-acao="dir-cartao">Novo cartão</button></span></h2>
+        <p class="vazio" style="padding:0 0 10px;font-size:.85rem">Artigos, súmulas, prazos e conceitos das aulas voltam no dia certo para você revisar. ${maduras} cartão(ões) maduro(s).${r ? ` Hoje: ${r.dados.revisoes || 0} revisão(ões) no total.` : ''}</p>
+        ${bs.length ? listaDecks(bs) + `<div class="acoes" style="margin-top:12px"><button class="btn primario" data-acao="anki-estudar" data-materia="direito"${n ? '' : ' disabled'}>${IC.play || '▶'} Estudar tudo (${n})</button></div>`
+          : `<p class="vazio">Nenhum baralho ainda. Crie um cartão (o baralho é criado junto) ou importe uma lista. Ao registrar uma videoaula das pós, o aviso oferece “Criar cartões” já com a aula como fonte.</p>`}
+      </section>
+      <section class="cartao"><h2>Dois jeitos de escrever</h2>
+        <p style="margin:0 0 6px"><b>Pergunta e resposta.</b> Ex.: “Qual o prazo para contestar no procedimento comum?” → “15 dias úteis (CPC, art. 335).”</p>
+        <p style="margin:0 0 6px"><b>Lacunas.</b> Escreva o texto e ponha entre colchetes duplos o que deve sumir: “O prazo para contestar é de [[15 dias úteis]], contado da [[audiência de conciliação::momento]].” Cada lacuna vira um cartão; o texto depois de :: aparece como dica.</p>
+      </section>
+      <section class="cartao"><h2>Bons cartões</h2>
+        <p style="margin:0 0 6px">Um fato por cartão. Prefira lacunas curtas (um número, um prazo, um termo) a parágrafos inteiros.</p>
+        <p style="margin:0">Ponha a fonte (artigo, súmula, aula): ela aparece no verso e ajuda a revisar no texto da lei.</p>
+      </section></div>`;
+  }
+  P.abasEstudos.push(['direito', 'Cartões de Direito', abaDireito]);
+
+  function novoBaralho() {
+    P.dialogo({
+      titulo: 'Novo baralho de Direito',
+      corpo: `<label class="campo"><span>Nome</span><input type="text" name="nome" required placeholder="ex.: Processo do Trabalho · recursos"></label>
+        <div class="lado"><label class="campo"><span>Conta como estudo de</span><select name="trilha">${VINCULOS.map(([v, r]) => `<option value="${v}">${r}</option>`).join('')}</select></label>
+          <label class="campo"><span>Novos por dia</span><input type="number" min="0" max="200" name="novos" value="20"></label></div>`,
+      rodape: `<button class="btn" type="button" data-fechar>Cancelar</button><button class="btn primario" value="ok">Criar</button>`,
+      aoEnviar: async f => {
+        const b = await P.salvarItem('baralho', { nome: f.elements.nome.value.trim(), materia: 'direito', trilha: f.elements.trilha.value, origem: '', ordem: daMateria('direito').length + 1, cfg: { novos: Math.max(0, Number(f.elements.novos.value) || 20) } });
+        P.toast('Baralho criado.', { acao: 'Novo cartão', fn: () => editarCartaoTexto(null, null, b.id) });
+      }
+    });
+  }
+  const campoBaralho = (bs, sel) => `<label class="campo"><span>Baralho</span><select name="baralho">${bs.map(b => `<option value="${b.id}"${b.id === sel ? ' selected' : ''}>${esc(b.dados.nome)}</option>`).join('')}<option value=""${bs.length && bs.some(b => b.id === sel) ? '' : ' selected'}>+ Novo baralho</option></select></label>`;
+  const campoNovoBaralho = () => `<label class="campo" data-x="novo-baralho"><span>Nome do novo baralho</span><input type="text" name="novo_baralho" placeholder="Direito · geral"></label>`;
+  function ligarNovoBaralho(f) { const u = () => { f.querySelector('[data-x=novo-baralho]').hidden = !!f.elements.baralho.value; }; f.elements.baralho.addEventListener('change', u); u(); }
+  async function baralhoDoForm(f, trilha) {
+    if (f.elements.baralho.value) return f.elements.baralho.value;
+    const b = await P.salvarItem('baralho', { nome: f.elements.novo_baralho.value.trim() || 'Direito · geral', materia: 'direito', trilha: trilha || 'direito', origem: '', ordem: daMateria('direito').length + 1, cfg: { novos: 20 } });
+    return b.id;
+  }
+  async function baralhoDireitoPadrao(trilha, nome) {
+    const ja = daMateria('direito').find(b => !trilha || trilhaDe(b) === trilha);
+    if (ja) return ja.id;
+    const b = await P.salvarItem('baralho', { nome: nome || 'Direito · geral', materia: 'direito', trilha: trilha || 'direito', origem: '', ordem: daMateria('direito').length + 1, cfg: { novos: 20 } });
+    return b.id;
+  }
+
+  // salva um texto com lacunas: um cartão por lacuna, todos no mesmo grupo
+  async function salvarLacunas(base, txt, grupo, existentes) {
+    const n = lacunas(txt).length, por = new Map((existentes || []).map(c => [c.dados.lacuna.i, c]));
+    for (let i = 0; i < n; i++) {
+      const c = por.get(i);
+      const dados = { ...(c ? c.dados : {}), ...base, frente: '', verso: '', lacuna: { texto: txt, i }, grupo, srs: c ? c.dados.srs : { estado: 'novo' }, ordem: c ? c.dados.ordem : cartoes(base.baralho_id).length + i + 1 };
+      if (c) await S.db.atualizar('itens', c.id, { dados }); else await S.db.inserir('itens', { tipo: 'cartao', dados });
+      por.delete(i);
+    }
+    for (const c of por.values()) await S.db.remover('itens', c.id);
+    return n;
+  }
+
+  function editarCartaoTexto(c, depois, baralhoId, pre) {
+    const novo = !c; pre = pre || {};
+    const d = c ? c.dados : { baralho_id: baralhoId || (daMateria('direito')[0] || {}).id || '', frente: '', verso: '', fonte: pre.fonte || '' };
+    const irmaos = c && d.grupo ? cartoes(d.baralho_id).filter(x => x.dados.grupo === d.grupo) : c ? [c] : [];
+    const tipo = d.lacuna ? 'lacuna' : (pre.tipo || 'basico');
+    const bs = daMateria('direito');
+    P.dialogo({
+      titulo: novo ? 'Novo cartão de Direito' : 'Cartão de Direito',
+      corpo: `<div class="seg radio" role="radiogroup" aria-label="Tipo de cartão">${[['basico', 'Pergunta e resposta'], ['lacuna', 'Lacunas']].map(([v, r]) => `<label><input type="radio" name="tipo" value="${v}"${tipo === v ? ' checked' : ''}${!novo ? ' disabled' : ''}>${r}</label>`).join('')}</div>
+        <div data-x="basico" style="margin-top:12px"><label class="campo"><span>Frente (pergunta)</span><textarea name="frente" rows="3" placeholder="ex.: Qual o prazo do recurso ordinário trabalhista?">${esc(d.frente || '')}</textarea></label>
+          <label class="campo"><span>Verso (resposta)</span><textarea name="verso" rows="3" placeholder="ex.: 8 dias úteis (CLT, art. 895).">${esc(d.verso || '')}</textarea></label>
+          ${novo ? '<label style="display:flex;gap:8px;align-items:center;font-size:.9rem"><input type="checkbox" name="inverso"> Criar também o cartão inverso (do verso para a frente)</label>' : ''}</div>
+        <div data-x="lacuna" style="margin-top:12px"><label class="campo"><span>Texto com lacunas</span><textarea name="lacunas" rows="5" placeholder="ex.: O prazo para contestar é de [[15 dias úteis]] (CPC, art. [[335]]).">${esc(d.lacuna ? d.lacuna.texto : '')}</textarea></label>
+          <p class="vazio" style="padding:0;font-size:.82rem" data-x="contagem">Ponha entre [[colchetes duplos]] o que deve sumir. Cada lacuna vira um cartão. Dica opcional: [[15 dias::prazo]].</p></div>
+        <div class="lado">${campoBaralho(bs, d.baralho_id)}${campoNovoBaralho()}</div>
+        <label class="campo"><span>Fonte (opcional)</span><input type="text" name="fonte" value="${esc(d.fonte || '')}" placeholder="CPC, art. 335 · Súmula 331 do TST · aula"></label>
+        <label class="campo"><span>Notas (aparecem no verso)</span><textarea name="notas" rows="2">${esc(d.notas || '')}</textarea></label>
+        ${!novo && (d.srs || {}).estado && d.srs.estado !== 'novo' ? '<label style="display:flex;gap:8px;align-items:center"><input type="checkbox" name="zerar"> Recomeçar do zero (volta a ser novo)</label>' : ''}`,
+      rodape: `<div class="esq">${novo ? '' : '<button class="btn perigo" type="button" data-x="apagar">Excluir</button>'}</div><button class="btn" type="button" data-fechar>Cancelar</button>${novo ? '<button class="btn" value="outro">Salvar e criar outro</button>' : ''}<button class="btn primario" value="ok">Salvar</button>`,
+      aoAbrir: f => {
+        const upd = () => { const t = (f.querySelector('[name=tipo]:checked') || {}).value || 'basico'; f.querySelector('[data-x=basico]').hidden = t !== 'basico'; f.querySelector('[data-x=lacuna]').hidden = t !== 'lacuna'; };
+        f.querySelectorAll('[name=tipo]').forEach(i => i.onchange = upd); upd(); ligarNovoBaralho(f);
+        const ct = f.querySelector('[data-x=contagem]'), txt0 = ct.textContent;
+        f.elements.lacunas.oninput = () => { const n = lacunas(f.elements.lacunas.value).length; ct.textContent = n ? `${n} lacuna(s) = ${n} cartão(ões).` : txt0; };
+        const x = f.querySelector('[data-x=apagar]'); if (x) x.onclick = async () => {
+          if (!await P.confirmar(irmaos.length > 1 ? `Excluir as ${irmaos.length} lacunas deste texto?` : 'Excluir este cartão?', 'Excluir')) return;
+          P.$('#dlg').close(); P.sinc('salvando');
+          for (const y of irmaos) await S.db.remover('itens', y.id);
+          await P.carregar(true); P.render(); P.toast('Cartão excluído.'); if (depois) setTimeout(depois, 80);
+        };
+      },
+      aoEnviar: async (f, valor) => {
+        const t = novo ? ((f.querySelector('[name=tipo]:checked') || {}).value || 'basico') : tipo;
+        const fonte = f.elements.fonte.value.trim(), notas = f.elements.notas.value.trim(), zerar = f.elements.zerar && f.elements.zerar.checked;
+        if (t === 'basico' && (!f.elements.frente.value.trim() || !f.elements.verso.value.trim())) throw new Error('Preencha a frente e o verso.');
+        if (t === 'lacuna' && !lacunas(f.elements.lacunas.value).length) throw new Error('Marque pelo menos uma lacuna com [[colchetes duplos]].');
+        const bid = await baralhoDoForm(f);
+        P.sinc('salvando');
+        const base = { baralho_id: bid, fonte, notas, origem: d.origem || 'manual', data: d.data || D.hoje() };
+        let n = 1;
+        if (t === 'lacuna') {
+          const exist = zerar ? irmaos.map(y => ({ ...y, dados: { ...y.dados, srs: { estado: 'novo' } } })) : irmaos;
+          n = await salvarLacunas(base, f.elements.lacunas.value.trim(), d.grupo || uid(), exist);
+        } else {
+          const dados = { ...d, ...base, frente: f.elements.frente.value.trim(), verso: f.elements.verso.value.trim(), srs: zerar || novo ? { estado: 'novo' } : d.srs, ordem: d.ordem ?? cartoes(bid).length + 1 };
+          if (novo) await S.db.inserir('itens', { tipo: 'cartao', dados }); else await S.db.atualizar('itens', c.id, { dados });
+          if (novo && f.elements.inverso.checked) { await S.db.inserir('itens', { tipo: 'cartao', dados: { ...dados, frente: dados.verso, verso: dados.frente, ordem: dados.ordem + 1 } }); n = 2; }
+        }
+        await P.carregar(true); P.render();
+        P.toast(novo ? `${n} cartão(ões) criado(s).` : 'Cartão salvo.');
+        if (valor === 'outro') setTimeout(() => editarCartaoTexto(null, depois, bid, { fonte, tipo: t }), 80);
+        else if (depois) setTimeout(depois, 80);
+      }
+    });
+  }
+
+  // importar várias linhas de uma vez (também aceita o .txt exportado do Anki)
+  function lerLote(txt, sep) {
+    const out = [];
+    for (const l0 of txt.split(/\r?\n/)) {
+      const l = l0.trim(); if (!l || l.startsWith('#')) continue;
+      if (lacunas(l).length) { out.push({ tipo: 'lacuna', texto: l.split(sep === 'tab' ? '\t' : sep)[0].trim() }); continue; }
+      const partes = sep === 'tab' ? l.split('\t') : l.split(sep);
+      if (partes.length >= 2 && partes[0].trim() && partes[1].trim()) out.push({ tipo: 'basico', frente: partes[0].trim(), verso: partes.slice(1).join(sep === 'tab' ? ' ' : sep).trim() });
+    }
+    return out;
+  }
+  function importarLote(baralhoId) {
+    const bs = daMateria('direito');
+    P.dialogo({
+      titulo: 'Importar cartões em lote',
+      corpo: `<p class="vazio" style="padding:0 0 8px;font-size:.85rem">Uma linha por cartão. Pergunta e resposta separadas pelo separador escolhido; linhas com [[lacunas]] viram cartões de lacuna. Linhas começando com # são ignoradas.</p>
+        <textarea name="txt" rows="9" placeholder="Qual o prazo do recurso ordinário?|8 dias úteis (CLT, art. 895)&#10;O depósito recursal é dispensado para [[beneficiários da justiça gratuita]]."></textarea>
+        <div class="lado" style="margin-top:10px"><label class="campo"><span>Separador</span><select name="sep"><option value="|">Barra vertical  |</option><option value="tab">Tabulação (arquivo do Anki)</option><option value=";">Ponto e vírgula  ;</option></select></label>
+          <label class="campo"><span>Ou abra um arquivo .txt / .tsv</span><input type="file" name="arq" accept=".txt,.tsv,.csv,text/plain"></label></div>
+        <div class="lado">${campoBaralho(bs, baralhoId || (bs[0] || {}).id)}${campoNovoBaralho()}</div>
+        <label class="campo"><span>Fonte para todos (opcional)</span><input type="text" name="fonte" placeholder="ex.: CLT · recursos"></label>
+        <p data-x="prev" class="vazio" style="padding:4px 0 0;font-size:.88rem">Nada para importar ainda.</p>`,
+      rodape: `<button class="btn" type="button" data-fechar>Cancelar</button><button class="btn primario" value="ok">Importar</button>`,
+      aoAbrir: f => {
+        const prev = () => { const l = lerLote(f.elements.txt.value, f.elements.sep.value), nb = l.filter(x => x.tipo === 'basico').length, nl = l.filter(x => x.tipo === 'lacuna').reduce((a, x) => a + lacunas(x.texto).length, 0);
+          f.querySelector('[data-x=prev]').textContent = l.length ? `${nb + nl} cartão(ões): ${nb} de pergunta e resposta e ${nl} de lacuna.` : 'Nada para importar ainda.'; };
+        f.elements.txt.oninput = prev; f.elements.sep.onchange = prev; ligarNovoBaralho(f);
+        f.elements.arq.onchange = async () => { const a = f.elements.arq.files[0]; if (!a) return; const t = await a.text(); f.elements.txt.value = t; if (t.includes('\t')) f.elements.sep.value = 'tab'; prev(); };
+      },
+      aoEnviar: async f => {
+        const l = lerLote(f.elements.txt.value, f.elements.sep.value); if (!l.length) throw new Error('Nenhuma linha reconhecida.');
+        const bid = await baralhoDoForm(f);
+        const fonte = f.elements.fonte.value.trim(), base = cartoes(bid).length, novos = [];
+        l.forEach((x, k) => {
+          const comum = { baralho_id: bid, fonte, notas: '', origem: 'lote', data: D.hoje(), srs: { estado: 'novo' } };
+          if (x.tipo === 'basico') novos.push({ tipo: 'cartao', dados: { ...comum, frente: x.frente, verso: x.verso, ordem: base + novos.length + 1 } });
+          else { const g = uid(); lacunas(x.texto).forEach((_, i) => novos.push({ tipo: 'cartao', dados: { ...comum, frente: '', verso: '', lacuna: { texto: x.texto, i }, grupo: g, ordem: base + novos.length + 1 } })); }
+        });
+        P.sinc('salvando');
+        for (let i = 0; i < novos.length; i += 200) await S.db.inserirVarios('itens', novos.slice(i, i + 200));
+        await P.carregar(true); P.render(); P.toast(`${novos.length} cartões importados.`);
+      }
+    });
+  }
+
+  // depois de registrar uma videoaula: cartões com a aula como fonte
+  P.cartoesDaAula = async (esp, modulo, titulo) => {
+    const tr = esp.trilha === 'processo' ? 'processo' : 'direito';
+    const bid = await baralhoDireitoPadrao(tr, esp.id === 'dpc' ? 'Processo Civil (PUC-SP)' : esp.id === 'legale' ? 'Pós Legale' : esp.nome);
+    editarCartaoTexto(null, null, bid, { fonte: (modulo ? esp.prefixo(modulo) : esp.nome) + (titulo ? ' · ' + titulo : ''), tipo: 'lacuna' });
+  };
+
+  // ------------------------------------------------------------------
   // ações
   // ------------------------------------------------------------------
-  P.ganchos.adicionar.push({ r: 'Frase para o baralho', i: IC.palavra || IC.mais, fn: () => editarCartao(null) });
+  P.ganchos.adicionar.push({ r: 'Frase para o baralho', i: IC.palavra || IC.mais, fn: () => editarCartao(null) }, { r: 'Cartão de Direito', i: IC.livro || IC.mais, fn: () => editarCartaoTexto(null) });
   Object.assign(P.acoes, {
-    'anki-estudar': d => estudar(d.id ? [d.id] : null),
+    'anki-estudar': d => estudar(d.id ? [d.id] : d.materia ? daMateria(d.materia).map(b => b.id) : null),
+    'dir-baralho-novo': () => novoBaralho(),
+    'dir-cartao': d => editarCartaoTexto(null, null, d.id),
+    'dir-lote': d => importarLote(d.id),
     'anki-baralho': d => verBaralho(d.id),
     'anki-frase': () => editarCartao(null),
     'anki-importar': () => importar(),

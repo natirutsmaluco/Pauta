@@ -591,6 +591,18 @@ body.anki-aberto{overflow:hidden}
 .imp-linha{display:grid;grid-template-columns:22px 40px 1fr;gap:6px;align-items:center}
 .imp-campos{display:flex;flex-direction:column;gap:3px}
 .imp-campos input{font-size:.86rem;padding:5px 8px;min-height:0}
+/* 2.7 · notificações e cartões de Direito */
+#dlg [hidden]{display:none!important}
+.anki-q{font-size:clamp(1.15rem,3.4vw,1.55rem);line-height:1.55;margin:0;font-weight:550;text-align:left}
+.anki-a{font-size:clamp(1.05rem,3vw,1.3rem);line-height:1.55;text-align:left}
+.anki-texto .anki-frente,.anki-texto .anki-verso{text-align:left}
+.lac{display:inline-block;padding:0 8px;border-radius:6px;background:color-mix(in srgb,#579BFC 18%,transparent);color:#2b6cd4;font-weight:700}
+mark.lac{background:color-mix(in srgb,#00C875 22%,transparent);color:inherit}
+.anki-fonte{margin:14px 0 0;font-size:.85rem;color:var(--mute);font-style:italic;text-align:left}
+.avisos-op{display:flex;flex-direction:column;gap:2px;margin-top:8px}
+.avisos-linha{display:flex;gap:10px;align-items:center;padding:8px 0;border-bottom:1px solid var(--linha)}
+.avisos-linha:last-child{border-bottom:0}
+.avisos-linha input[type=checkbox]{accent-color:var(--acento)}
 /* 2.6 · Hoje como lista única do dia */
 .hoje-dia{padding:6px 18px 10px}
 .hoje-grupo{padding:14px 0;border-bottom:1px solid var(--linha)}
@@ -679,6 +691,7 @@ label.chip:has(input:checked){border-color:var(--acento);background:var(--acento
 <script src="legale.js"></script>
 <script src="baralhos.js"></script>
 <script src="casa.js"></script>
+<script src="avisos.js"></script>
 <script src="jogo.js"></script>
 </body>
 </html>

@@ -2,6 +2,21 @@ PAUTA (v2.5)
 Metas, tarefas, estudos, treinos, alimentação, carreira, bibliografia e edital
 do mestrado. Os dados ficam on-line, então o celular e o computador veem a mesma coisa.
 
+NOVO NA 2.7
+- Notificações com o app fechado (Ajustes › Notificações › Ativar neste
+  aparelho): compromissos, prazos e lembretes de tarefas, resumo da casa,
+  revisão dos cartões, metas do dia e leitura noturna, cada um com o seu
+  horário. O app monta a fila dos próximos 7 dias no Supabase (tabela
+  avisos) e a função enviar-avisos, chamada a cada minuto pelo agendador,
+  manda cada aviso na hora. No iPhone, só com o Pauta instalado na Tela de
+  Início.
+- Cartões de Direito (Estudos › Cartões de Direito): baralhos com
+  repetição espaçada de pergunta e resposta ou de lacunas ([[assim]], com
+  dica opcional [[15 dias::prazo]]), fonte e notas no verso, importação em
+  lote (inclusive o .txt do Anki) e "Criar cartões" logo depois de
+  registrar uma videoaula das pós. O tempo de revisão conta para a pós
+  escolhida em cada baralho.
+
 NOVO NA 2.6
 - Menu reorganizado em seções com submenu: Hoje · Agenda (Agenda,
   Pendências) · Estudos (Hoje dos estudos, Inglês, Processo Civil, Pós

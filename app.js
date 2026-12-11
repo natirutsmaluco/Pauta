@@ -6,7 +6,7 @@
   const { D, esc } = U;
   const $ = (s, r = document) => r.querySelector(s);
   const $$ = (s, r = document) => [...r.querySelectorAll(s)];
-  const VERSAO = '2.6';
+  const VERSAO = '2.7';
 
   const STATUS = ['A fazer', 'Em andamento', 'Feito', 'Adiado'];
   const STATUS_BIB = ['A ler', 'Lendo', 'Lido', 'Fichado'];
@@ -566,13 +566,12 @@
         <button class="btn" style="margin-top:10px" data-acao="area-nova">${IC.mais} Nova área</button>
       </section>
 
-      <section class="cartao"><h2>Lembretes</h2>
-        <p>Tarefas e compromissos podem ter um lembrete com data e hora.</p>
-        <p class="vazio">Com o app aberto (ou em segundo plano), o aviso aparece como notificação. Para alarme garantido com o app fechado, use “Adicionar à agenda” na tarefa ou exporte a agenda (.ics) abaixo: o alarme passa a ser do calendário do celular.</p>
-        ${notif === 'granted' ? '<p><span class="pilula ok">Notificações ativadas</span></p>'
-          : notif === 'denied' ? '<p><span class="pilula alerta">Notificações bloqueadas</span> Libere nas permissões do site no navegador.</p>'
+      ${P.cartaoAvisos ? P.cartaoAvisos() : ''}
+      <section class="cartao"><h2>Lembretes com o app aberto</h2>
+        <p class="vazio">Tarefas e compromissos podem ter um lembrete com data e hora. ${P.pushAtivo && P.pushAtivo() ? 'Com as notificações ativas acima, eles chegam mesmo com o app fechado.' : 'Sem as notificações acima, o aviso só aparece com o app aberto ou em segundo plano. Outra saída: exporte a agenda (.ics) e o alarme passa a ser do calendário do celular.'}</p>
+        ${notif === 'granted' ? '' : notif === 'denied' ? '<p><span class="pilula alerta">Notificações bloqueadas</span> Libere nas permissões do site no navegador.</p>'
           : notif === 'indisponivel' ? '<p class="vazio">Este navegador não oferece notificações.</p>'
-          : '<button class="btn primario" data-acao="ativar-notif">Ativar notificações</button>'}
+          : '<button class="btn" data-acao="ativar-notif">Permitir notificações com o app aberto</button>'}
       </section>
 
       <section class="cartao"><h2>OneNote</h2>
@@ -1023,6 +1022,7 @@
     toast(`${titulo}: ${corpo}`, { duracao: 15000 });
   }
   function verificarLembretes() {
+    if (P.pushAtivo && P.pushAtivo()) return; // os avisos chegam pelo servidor (avisos.js)
     let avisados; try { avisados = new Set(JSON.parse(localStorage.getItem('pauta.avisados')) || []); } catch { avisados = new Set(); }
     const agora = new Date(); let mudou = false;
     const lista = [...S.tarefas.filter(t => t.lembrete && t.status !== 'Feito').map(t => ['Tarefa', t]), ...S.eventos.filter(e => e.lembrete).map(e => ['Compromisso', e])];

@@ -166,6 +166,9 @@
         <div class="meta">${esc(comodo(d.comodo).nome)} · ${esc(textoRec(rec(t)))}${d.minutos ? ` · ${d.minutos} min` : ''}${!feito && atraso > 0 ? ` · <span class="atrasado">${atraso} dia(s) de atraso</span>` : ''}</div></div>
       <span class="pilula xp" title="XP desta tarefa">+${PESOS[(reg ? reg.dados.peso : d.peso) || 2][1]}</span></div>`;
   }
+  // nomes das tarefas de um dia (para os avisos): hoje inclui as atrasadas e tira as já feitas
+  P.casaDoDia = iso => iso === hoje() ? ocorrencias(hoje()).filter(o => !feitoHoje(o.t, o.turno)).map(o => o.t.dados.nome + (o.turno ? ' (' + TURNOS[o.turno].toLowerCase() + ')' : ''))
+    : tarefas().filter(t => previstas(t, iso, iso).length).map(t => t.dados.nome);
   // para a lista única da tela Hoje
   P.casaItensHoje = () => {
     const h = hoje();

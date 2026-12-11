@@ -321,7 +321,8 @@
         const min = Number(f.elements.minutos.value) || 0, data = f.elements.data.value || D.hoje();
         await P.registrar('aula', data, { curso: e ? e.id : null, modulo: n, titulo: tit, tema: e ? e.tema : 'direito' });
         if (min) await P.registrar('estudo', data, { trilha: e ? e.trilha : 'curso', minutos: min, titulo: e && n ? `${e.prefixo(n)}${tit ? ' · ' + tit : ''}` : tit });
-        P.toast('Videoaula registrada.');
+        if (e && P.cartoesDaAula) P.toast('Videoaula registrada.', { acao: 'Criar cartões', fn: () => P.cartoesDaAula(e, n, tit), duracao: 9000 });
+        else P.toast('Videoaula registrada.');
       }
     });
   }
@@ -445,6 +446,7 @@
       corpo;
   }
   P.estudosAba = () => aba;
+  P.livroNoturno = () => livrosLit().find(x => x.dados.status === 'Lendo') || null;
   P.vistas.estudos = vEstudos;
 
   function blocosDeHoje() {
