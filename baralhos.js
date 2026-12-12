@@ -330,7 +330,7 @@
     const todos = P.itens('cartao').filter(c => ids.has(c.dados.baralho_id)), maduras = todos.filter(c => situacao(c) === 'madura').length;
     const r = registroDia();
     return `<section class="cartao" style="grid-column:1/-1"><h2>Baralhos <span class="n">${todos.length} cartões</span>
-        <span class="dir"><button class="btn pequeno" data-acao="anki-importar">${IC.mais} Importar aula</button><button class="btn pequeno" data-acao="anki-frase">${IC.mais} Frase</button></span></h2>
+        <span class="dir"><button class="btn pequeno" data-acao="ing-baralho-novo">${IC.mais} Baralho</button><button class="btn pequeno" data-acao="ing-lote">Importar em lote</button><button class="btn pequeno" data-acao="anki-importar">${IC.mais} Importar aula</button><button class="btn pequeno" data-acao="anki-frase">${IC.mais} Frase</button></span></h2>
       <p class="vazio" style="padding:0 0 10px;font-size:.85rem">Repetição espaçada como no Anki: cada frase volta no dia certo, com o áudio. ${maduras} cartão(ões) maduro(s) (intervalo de 21 dias ou mais).${r ? ` Hoje: ${r.dados.revisoes || 0} revisado(s).` : ''}</p>
       ${bs.length ? `<div class="anki-lista">
         <div class="anki-linha cab"><span>Baralho</span><span class="c-novo" title="Novos">Novos</span><span class="c-aprend" title="Aprendendo">Aprend.</span><span class="c-rev" title="Revisar">Revisar</span><span></span></div>
@@ -643,6 +643,18 @@
   }
   P.abasEstudos.push(['direito', 'Cartões de Direito', abaDireito]);
 
+  function novoBaralhoIngles() {
+    P.dialogo({
+      titulo: 'Novo baralho de inglês',
+      corpo: `<label class="campo"><span>Nome</span><input type="text" name="nome" required placeholder="ex.: Dr. Hayes · aulas"></label>
+        <label class="campo"><span>Novos por dia</span><input type="number" min="0" max="200" name="novos" value="10"></label>`,
+      rodape: `<button class="btn" type="button" data-fechar>Cancelar</button><button class="btn primario" value="ok">Criar</button>`,
+      aoEnviar: async f => {
+        const b = await P.salvarItem('baralho', { nome: f.elements.nome.value.trim(), origem: '', historia: [], ordem: baralhos().length, cfg: { novos: Math.max(0, Number(f.elements.novos.value) || 10) } });
+        P.toast('Baralho criado.', { acao: 'Importar em lote', fn: () => importarLote(b.id) });
+      }
+    });
+  }
   function novoBaralho() {
     P.dialogo({
       titulo: 'Novo baralho de Direito',
@@ -751,8 +763,8 @@
     }
     return out;
   }
-  function importarLote(baralhoId, textoInicial) {
-    const ing = !!baralhoId && materiaDe(baralhos().find(b => b.id === baralhoId)) === 'ingles';
+  function importarLote(baralhoId, textoInicial, materia) {
+    const ing = materia === 'ingles' || (!!baralhoId && materiaDe(baralhos().find(b => b.id === baralhoId)) === 'ingles');
     const bs = daMateria(ing ? 'ingles' : 'direito');
     P.dialogo({
       titulo: ing ? 'Importar frases em lote' : 'Importar cartões em lote',
@@ -806,6 +818,8 @@
   Object.assign(P.acoes, {
     'anki-estudar': d => estudar(d.id ? [d.id] : d.materia ? daMateria(d.materia).map(b => b.id) : null),
     'dir-baralho-novo': () => novoBaralho(),
+    'ing-baralho-novo': () => novoBaralhoIngles(),
+    'ing-lote': () => importarLote(null, null, 'ingles'),
     'dir-cartao': d => editarCartaoTexto(null, null, d.id),
     'dir-lote': d => importarLote(d.id),
     'anki-baralho': d => verBaralho(d.id),

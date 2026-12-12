@@ -2,6 +2,12 @@ PAUTA (v2.5)
 Metas, tarefas, estudos, treinos, alimentação, carreira, bibliografia e edital
 do mestrado. Os dados ficam on-line, então o celular e o computador veem a mesma coisa.
 
+NOVO NA 2.12
+- Estudos › Inglês › Baralhos: botões "Baralho" (cria um baralho de inglês
+  novo, ex.: "Dr. Hayes · aulas") e "Importar em lote" (cola várias frases,
+  uma por linha, "inglês | tradução", e escolhe ou cria o baralho de
+  destino). Antes o lote só aparecia dentro de um baralho já existente.
+
 NOVO NA 2.11
 - Inglês › baralho › Importar em lote: cole várias frases de uma vez, uma
   por linha, no formato "frase em inglês | tradução" (aceita também
