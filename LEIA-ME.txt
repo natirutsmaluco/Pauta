@@ -2,6 +2,14 @@ PAUTA (v2.5)
 Metas, tarefas, estudos, treinos, alimentação, carreira, bibliografia e edital
 do mestrado. Os dados ficam on-line, então o celular e o computador veem a mesma coisa.
 
+NOVO NA 2.11
+- Inglês › baralho › Importar em lote: cole várias frases de uma vez, uma
+  por linha, no formato "frase em inglês | tradução" (aceita também
+  tabulação e ponto e vírgula). Trechos entre *asteriscos* ficam
+  destacados; sem áudio, o cartão usa a voz do navegador. Serve para os
+  cartões que o Dr. Hayes (professor de inglês no Claude) entrega ao fim
+  de cada aula. Novo baralho sugerido: "Dr. Hayes · aulas".
+
 NOVO NA 2.10
 - Google Agenda (Ajustes › Google Agenda › Conectar), conta
   lordlirarenan@gmail.com: os eventos do Google aparecem no Pauta (agenda,

@@ -1,6 +1,6 @@
 // PAUTA · service worker
 // Para publicar uma versão nova, mude o número abaixo (pauta-v2 -> pauta-v3).
-const V = 'pauta-v16';
+const V = 'pauta-v17';
 const SHELL = ['./', './index.html', './app.js', './util.js', './dados.js', './onenote.js', './semente.js', './config.js', './metas.js', './estudos.js', './corpo.js', './carreira.js', './hobbies.js', './processo.js', './legale.js', './baralhos.js', './casa.js', './avisos.js', './captura.js', './revisoes.js', './roteiro.js', './escrita.js', './offline.js', './agenda.js', './jogo.js',
   './manifest.webmanifest', './icon-192.png', './icon-512.png', './maskable-512.png'];
 

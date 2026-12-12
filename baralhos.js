@@ -383,7 +383,7 @@
             ${ing ? `<label class="campo"><span>Frente do cartão</span><select name="frente">${Object.entries(FRENTES).map(([v, r]) => `<option value="${v}"${cfg.frente === v ? ' selected' : ''}>${r}</option>`).join('')}</select></label>`
               : `<label class="campo"><span>Conta como estudo de</span><select name="trilha">${VINCULOS.map(([v, r]) => `<option value="${v}"${trilhaDe(b) === v ? ' selected' : ''}>${r}</option>`).join('')}</select></label>`}</div>
         </details>`,
-      rodape: `<div class="esq"><button class="btn perigo" type="button" data-x="apagar">Excluir baralho</button></div>${ing ? '' : `<button class="btn" type="button" data-x="lote">Importar em lote</button>`}<button class="btn" type="button" data-x="frase">${IC.mais} ${ing ? 'Frase' : 'Cartão'}</button><button class="btn" value="ok">Salvar ajustes</button><button class="btn primario" type="button" data-x="estudar"${k.novos + k.aprend + k.rev ? '' : ' disabled'}>Estudar (${k.novos + k.aprend + k.rev})</button>`,
+      rodape: `<div class="esq"><button class="btn perigo" type="button" data-x="apagar">Excluir baralho</button></div><button class="btn" type="button" data-x="lote">Importar em lote</button><button class="btn" type="button" data-x="frase">${IC.mais} ${ing ? 'Frase' : 'Cartão'}</button><button class="btn" value="ok">Salvar ajustes</button><button class="btn primario" type="button" data-x="estudar"${k.novos + k.aprend + k.rev ? '' : ' disabled'}>Estudar (${k.novos + k.aprend + k.rev})</button>`,
       aoAbrir: f => {
         const fecha = fn => () => { P.$('#dlg').close(); setTimeout(fn, 60); };
         f.querySelector('[data-x=estudar]').onclick = fecha(() => estudar([id]));
@@ -741,42 +741,47 @@
   }
 
   // importar várias linhas de uma vez (também aceita o .txt exportado do Anki)
-  function lerLote(txt, sep) {
+  function lerLote(txt, sep, ing) {
     const out = [];
     for (const l0 of txt.split(/\r?\n/)) {
       const l = l0.trim(); if (!l || l.startsWith('#')) continue;
-      if (lacunas(l).length) { out.push({ tipo: 'lacuna', texto: l.split(sep === 'tab' ? '\t' : sep)[0].trim() }); continue; }
+      if (!ing && lacunas(l).length) { out.push({ tipo: 'lacuna', texto: l.split(sep === 'tab' ? '\t' : sep)[0].trim() }); continue; }
       const partes = sep === 'tab' ? l.split('\t') : l.split(sep);
       if (partes.length >= 2 && partes[0].trim() && partes[1].trim()) out.push({ tipo: 'basico', frente: partes[0].trim(), verso: partes.slice(1).join(sep === 'tab' ? ' ' : sep).trim() });
     }
     return out;
   }
   function importarLote(baralhoId, textoInicial) {
-    const bs = daMateria('direito');
+    const ing = !!baralhoId && materiaDe(baralhos().find(b => b.id === baralhoId)) === 'ingles';
+    const bs = daMateria(ing ? 'ingles' : 'direito');
     P.dialogo({
-      titulo: 'Importar cartões em lote',
-      corpo: `<p class="vazio" style="padding:0 0 8px;font-size:.85rem">Uma linha por cartão. Pergunta e resposta separadas pelo separador escolhido; linhas com [[lacunas]] viram cartões de lacuna. Linhas começando com # são ignoradas.</p>
-        <textarea name="txt" rows="9" placeholder="Qual o prazo do recurso ordinário?|8 dias úteis (CLT, art. 895)&#10;O depósito recursal é dispensado para [[beneficiários da justiça gratuita]]."></textarea>
+      titulo: ing ? 'Importar frases em lote' : 'Importar cartões em lote',
+      corpo: (ing ? `<p class="vazio" style="padding:0 0 8px;font-size:.85rem">Uma linha por cartão: frase em inglês, separador, tradução. Ponha entre *asteriscos* os trechos a destacar. Sem áudio, o cartão usa a voz do navegador. Linhas começando com # são ignoradas.</p>
+        <textarea name="txt" rows="9" placeholder="the law *has to* protect workers | a lei *tem que* proteger os trabalhadores&#10;I *have lived* in São Paulo since 2015. | Eu *moro* em São Paulo desde 2015."></textarea>`
+        : `<p class="vazio" style="padding:0 0 8px;font-size:.85rem">Uma linha por cartão. Pergunta e resposta separadas pelo separador escolhido; linhas com [[lacunas]] viram cartões de lacuna. Linhas começando com # são ignoradas.</p>
+        <textarea name="txt" rows="9" placeholder="Qual o prazo do recurso ordinário?|8 dias úteis (CLT, art. 895)&#10;O depósito recursal é dispensado para [[beneficiários da justiça gratuita]]."></textarea>`) + `
         <div class="lado" style="margin-top:10px"><label class="campo"><span>Separador</span><select name="sep"><option value="|">Barra vertical  |</option><option value="tab">Tabulação (arquivo do Anki)</option><option value=";">Ponto e vírgula  ;</option></select></label>
           <label class="campo"><span>Ou abra um arquivo .txt / .tsv</span><input type="file" name="arq" accept=".txt,.tsv,.csv,text/plain"></label></div>
-        <div class="lado">${campoBaralho(bs, baralhoId || (bs[0] || {}).id)}${campoNovoBaralho()}</div>
-        <label class="campo"><span>Fonte para todos (opcional)</span><input type="text" name="fonte" placeholder="ex.: CLT · recursos"></label>
+        <div class="lado">${campoBaralho(bs, baralhoId || (bs[0] || {}).id)}${campoNovoBaralho().replace('Direito · geral', ing ? 'Dr. Hayes · aulas' : 'Direito · geral')}</div>
+        <label class="campo"><span>Fonte para todos (opcional)</span><input type="text" name="fonte" placeholder="${ing ? 'ex.: Dr. Hayes · aula 1' : 'ex.: CLT · recursos'}"></label>
         <p data-x="prev" class="vazio" style="padding:4px 0 0;font-size:.88rem">Nada para importar ainda.</p>`,
       rodape: `<button class="btn" type="button" data-fechar>Cancelar</button><button class="btn primario" value="ok">Importar</button>`,
       aoAbrir: f => {
-        const prev = () => { const l = lerLote(f.elements.txt.value, f.elements.sep.value), nb = l.filter(x => x.tipo === 'basico').length, nl = l.filter(x => x.tipo === 'lacuna').reduce((a, x) => a + lacunas(x.texto).length, 0);
-          f.querySelector('[data-x=prev]').textContent = l.length ? `${nb + nl} cartão(ões): ${nb} de pergunta e resposta e ${nl} de lacuna.` : 'Nada para importar ainda.'; };
+        const prev = () => { const l = lerLote(f.elements.txt.value, f.elements.sep.value, ing), nb = l.filter(x => x.tipo === 'basico').length, nl = l.filter(x => x.tipo === 'lacuna').reduce((a, x) => a + lacunas(x.texto).length, 0);
+          f.querySelector('[data-x=prev]').textContent = !l.length ? 'Nada para importar ainda.' : ing ? `${nb} frase(s) para o baralho.` : `${nb + nl} cartão(ões): ${nb} de pergunta e resposta e ${nl} de lacuna.`; };
         f.elements.txt.oninput = prev; f.elements.sep.onchange = prev; ligarNovoBaralho(f);
         if (textoInicial) { f.elements.txt.value = textoInicial; if (textoInicial.includes('\t')) f.elements.sep.value = 'tab'; prev(); }
         f.elements.arq.onchange = async () => { const a = f.elements.arq.files[0]; if (!a) return; const t = await a.text(); f.elements.txt.value = t; if (t.includes('\t')) f.elements.sep.value = 'tab'; prev(); };
       },
       aoEnviar: async f => {
-        const l = lerLote(f.elements.txt.value, f.elements.sep.value); if (!l.length) throw new Error('Nenhuma linha reconhecida.');
-        const bid = await baralhoDoForm(f);
+        const l = lerLote(f.elements.txt.value, f.elements.sep.value, ing); if (!l.length) throw new Error('Nenhuma linha reconhecida.');
+        const bid = !ing ? await baralhoDoForm(f) : f.elements.baralho.value
+          || (await P.salvarItem('baralho', { nome: f.elements.novo_baralho.value.trim() || 'Dr. Hayes · aulas', origem: 'Aulas com o Dr. Hayes', ordem: baralhos().length, cfg: { novos: 10 } })).id;
         const fonte = f.elements.fonte.value.trim(), base = cartoes(bid).length, novos = [];
         l.forEach((x, k) => {
           const comum = { baralho_id: bid, fonte, notas: '', origem: 'lote', data: D.hoje(), srs: { estado: 'novo' } };
-          if (x.tipo === 'basico') novos.push({ tipo: 'cartao', dados: { ...comum, frente: x.frente, verso: x.verso, ordem: base + novos.length + 1 } });
+          if (ing) { const en = semAsteriscos(x.frente), pt = semAsteriscos(x.verso); novos.push({ tipo: 'cartao', dados: { ...comum, frente: en.texto, destaques: en.trechos, verso: pt.texto, destaques_pt: pt.trechos, audio: null, ordem: base + novos.length + 1 } }); }
+          else if (x.tipo === 'basico') novos.push({ tipo: 'cartao', dados: { ...comum, frente: x.frente, verso: x.verso, ordem: base + novos.length + 1 } });
           else { const g = uid(); lacunas(x.texto).forEach((_, i) => novos.push({ tipo: 'cartao', dados: { ...comum, frente: '', verso: '', lacuna: { texto: x.texto, i }, grupo: g, ordem: base + novos.length + 1 } })); }
         });
         P.sinc('salvando');
