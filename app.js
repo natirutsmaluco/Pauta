@@ -6,7 +6,7 @@
   const { D, esc } = U;
   const $ = (s, r = document) => r.querySelector(s);
   const $$ = (s, r = document) => [...r.querySelectorAll(s)];
-  const VERSAO = '2.12';
+  const VERSAO = '2.13';
 
   const STATUS = ['A fazer', 'Em andamento', 'Feito', 'Adiado'];
   const STATUS_BIB = ['A ler', 'Lendo', 'Lido', 'Fichado'];
@@ -45,14 +45,16 @@
     casa: svg('<path d="M3 11l9-7 9 7"/><path d="M5 9.5V20h14V9.5"/><path d="M10 20v-5h4v5"/>'),
     vida: svg('<path d="M12 21v-9"/><path d="M12 12C12 7 8.5 4 4 4c0 5 3.5 8 8 8z"/><path d="M12 14c0-4 3-7 8-7 0 4.5-3 7-8 7z"/>'),
     chev: svg('<path d="m6 9 6 6 6-6"/>'),
+    busca: svg('<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>'),
+    notas: svg('<path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5"/><path d="M9 13h6M9 17h4"/>'),
     roteiro: svg('<rect x="4" y="3" width="16" height="18" rx="2.5"/><path d="M8 8h3M8 12h6M8 16h4"/><path d="M15 7.5l1.2 1.2 2.3-2.4"/>'),
     equilibrio: svg('<path d="M12 4v16M5 20h14"/><path d="M4 9l3-5 3 5a3 3 0 0 1-6 0zM14 9l3-5 3 5a3 3 0 0 1-6 0z"/><path d="M7 4h10"/>'),
     revisoes: svg('<path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v4h4"/><path d="M12 7v5l3 2"/>')
   };
   // [id, rótulo, aparece na barra do celular]
-  const COR_VISTA = { progresso: '#8E1B3A', hoje: '#FDAB3D', metas: '#00C875', calendario: '#579BFC', pendencias: '#A25DDC', estudos: '#6161FF', corpo: '#E2445C', carreira: '#00A9A5', hobbies: '#FF7A00', casa: '#B5651D', revisoes: '#8E1B3A', roteiro: '#FDAB3D', equilibrio: '#00A9A5', escrita: '#00A9A5', bibliografia: '#FF158A', edital: '#0086C0', ajustes: '#676879' };
+  const COR_VISTA = { progresso: '#8E1B3A', hoje: '#FDAB3D', metas: '#00C875', calendario: '#579BFC', pendencias: '#A25DDC', estudos: '#6161FF', corpo: '#E2445C', carreira: '#00A9A5', hobbies: '#FF7A00', casa: '#B5651D', notas: '#6161FF', revisoes: '#8E1B3A', roteiro: '#FDAB3D', equilibrio: '#00A9A5', escrita: '#00A9A5', bibliografia: '#FF158A', edital: '#0086C0', ajustes: '#676879' };
   const VISTAS = [
-    ['hoje', 'Hoje', true], ['roteiro', 'Roteiro do dia', false], ['calendario', 'Agenda', true], ['pendencias', 'Pendências', false], ['estudos', 'Estudos', true], ['escrita', 'Escrita acadêmica', false], ['bibliografia', 'Bibliografia', false], ['edital', 'Edital', false],
+    ['hoje', 'Hoje', true], ['roteiro', 'Roteiro do dia', false], ['calendario', 'Agenda', true], ['pendencias', 'Pendências', false], ['estudos', 'Estudos', true], ['escrita', 'Escrita acadêmica', false], ['notas', 'Notas', false], ['bibliografia', 'Bibliografia', false], ['edital', 'Edital', false],
     ['corpo', 'Corpo', false], ['casa', 'Casa', true], ['hobbies', 'Hobbies', false], ['carreira', 'Carreira', false], ['metas', 'Metas', false], ['revisoes', 'Revisões', false], ['equilibrio', 'Equilíbrio', false], ['progresso', 'Conquistas', false], ['ajustes', 'Ajustes', false]
   ];
   // 2.6: seções com submenu. Itens com "aba" são páginas internas de Estudos.
@@ -61,7 +63,7 @@
     { id: 'agenda', r: 'Agenda', ic: 'calendario', itens: [{ v: 'calendario', r: 'Agenda' }, { v: 'pendencias', r: 'Pendências' }] },
     { id: 'estudos', r: 'Estudos', ic: 'estudos', itens: [{ v: 'estudos', aba: 'hoje', r: 'Hoje dos estudos' }, { v: 'estudos', aba: 'ingles', r: 'Inglês' },
       ...(P.abasEstudos || []).map(([a, r]) => ({ v: 'estudos', aba: a, r })), { v: 'estudos', aba: 'leitura', r: 'Leitura' }, { v: 'estudos', aba: 'plano', r: 'Plano' },
-      { v: 'escrita', r: 'Escrita acadêmica' }, { v: 'bibliografia', r: 'Bibliografia' }, { v: 'edital', r: 'Edital' }] },
+      { v: 'escrita', r: 'Escrita acadêmica' }, { v: 'notas', r: 'Notas' }, { v: 'bibliografia', r: 'Bibliografia' }, { v: 'edital', r: 'Edital' }] },
     { id: 'vida', r: 'Vida', ic: 'vida', itens: [{ v: 'corpo', r: 'Corpo' }, { v: 'casa', r: 'Casa' }, { v: 'hobbies', r: 'Hobbies' }, { v: 'carreira', r: 'Carreira' }] },
     { id: 'progresso', r: 'Progresso', ic: 'progresso', itens: [{ v: 'metas', r: 'Metas' }, { v: 'revisoes', r: 'Revisões' }, { v: 'equilibrio', r: 'Equilíbrio' }, { v: 'progresso', r: 'Conquistas' }] },
     { id: 'ajustes', r: 'Ajustes', ic: 'ajustes', itens: [{ v: 'ajustes', r: 'Ajustes' }] }
@@ -222,7 +224,7 @@
   // pedaços de HTML
   // ------------------------------------------------------------------
   function topo(titulo, sub, acoes = '') {
-    return `<div class="topo"><div><h1>${esc(titulo)}</h1>${sub ? `<div class="sub">${sub}</div>` : ''}</div><div class="acoes">${acoes}</div></div>
+    return `<div class="topo"><div><h1>${esc(titulo)}</h1>${sub ? `<div class="sub">${sub}</div>` : ''}</div><div class="acoes"><button class="btn topo-busca" data-acao="buscar" aria-label="Buscar em tudo">${IC.busca}</button>${acoes}</div></div>
       ${S.db.modo === 'demo' ? `<div class="faixa-demo"><b>Modo demonstração.</b> Os dados ficam só neste aparelho. Para sincronizar celular e computador, siga o LEIA-ME.txt e preencha o config.js.</div>` : ''}`;
   }
 
@@ -642,7 +644,7 @@
         <label class="campo"><span>Link (processo, documento, pasta…)</span><input type="url" name="link" value="${esc(t.link || '')}" placeholder="https://"></label>
         ${t.link ? `<a href="${esc(t.link)}" target="_blank" rel="noopener" style="font-size:.9rem;overflow-wrap:anywhere">Abrir link</a>` : ''}
         <label class="campo"><span>Notas</span><textarea name="notas" rows="4">${esc(t.notas || '')}</textarea></label>
-        ${P.htmlAnexos ? P.htmlAnexos('tarefa', t.id) : ''}`,
+        ${P.htmlAnexos ? P.htmlAnexos('tarefa', t.id) : ''}${P.htmlNotasLigadas ? P.htmlNotasLigadas('tarefa', t.id) : ''}`,
       rodape: `<div class="esq">${novo ? '' : '<button class="btn perigo" type="button" data-x="apagar">Excluir</button>'}${campoAgenda()}</div>
         <button class="btn" type="button" data-fechar>Cancelar</button><button class="btn primario" value="salvar">Salvar</button>`,
       aoAbrir: f => {
@@ -739,7 +741,7 @@
         <details${o.referencia_livre ? ' open' : ''}><summary style="cursor:pointer;color:var(--suave);font-size:.9rem">Referência pronta (opcional)</summary>
           <label class="campo" style="margin-top:8px"><span>Usada como está quando não há título preenchido</span><textarea name="referencia_livre" rows="3">${esc(o.referencia_livre || '')}</textarea></label></details>
         <div class="aviso-box"><b>Como fica (ABNT):</b><div class="ref" id="previa" style="margin-top:4px"></div></div>
-        ${P.htmlAnexos ? P.htmlAnexos('obra', o.id) : ''}
+        ${P.htmlAnexos ? P.htmlAnexos('obra', o.id) : ''}${P.htmlNotasLigadas ? P.htmlNotasLigadas('obra', o.id) : ''}
         <div class="lado"><label class="campo"><span>Área</span><select name="area_id">${opcoesAreas(o.area_id)}</select></label>
           <label class="campo"><span>Etiquetas</span><input type="text" name="tags" value="${esc(o.tags || '')}" placeholder="ex.: cuidado, TRS, capítulo 2"></label></div>
         <label class="campo"><span>Arquivo (PDF, Word, EPUB…)</span><input type="file" name="arquivo"></label>
@@ -1105,11 +1107,12 @@
     }).join('');
   }
   // barra do celular: Hoje · Agenda · + · Estudos · Casa · Mais
-  const MOVEL = [['hoje', 'Hoje', 'hoje', ['hoje', 'roteiro']], ['calendario', 'Agenda', 'calendario', ['calendario', 'pendencias']], ['estudos', 'Estudos', 'estudos', ['estudos', 'escrita', 'bibliografia', 'edital']], ['casa', 'Casa', 'casa', ['casa']]];
+  const MOVEL = [['hoje', 'Hoje', 'hoje', ['hoje', 'roteiro']], ['calendario', 'Agenda', 'calendario', ['calendario', 'pendencias']], ['estudos', 'Estudos', 'estudos', ['estudos', 'escrita', 'notas', 'bibliografia', 'edital']], ['casa', 'Casa', 'casa', ['casa']]];
   function renderNav() {
     const nav = $('#nav');
     let h = `<div class="marca"><img src="icon-192.png" alt=""> <span>Pauta</span></div>
-      <button class="btn primario so-desktop-add" data-acao="adicionar" style="margin:0 4px 10px">${IC.mais} Adicionar</button>
+      <button class="btn primario so-desktop-add" data-acao="adicionar" style="margin:0 4px 8px">${IC.mais} Adicionar</button>
+      <button class="nav-busca so-desktop-add" data-acao="buscar" aria-label="Buscar em tudo (Ctrl+K)">${IC.busca}<span>Buscar</span><kbd>Ctrl K</kbd></button>
       <button type="button" class="nav-nivel oculto" id="nav-nivel" data-acao="ir-conquistas"></button>
       <div class="nav-lista">${navGrupos()}</div>`;
     MOVEL.forEach(([v, r, ic, inclui], k) => {
@@ -1134,8 +1137,8 @@
   function folhaMais() {
     const corpo = GRUPOS().map(g => `<h3 class="mais-grupo"><span class="nav-ic" style="--c:${COR_GRUPO[g.id]}">${IC[g.ic]}</span>${esc(g.r)}</h3>
       <div class="mais-itens">${g.itens.map(it => `<button type="button" class="chip${itemAtual(it) ? ' marcado' : ''}" data-ir-vista="${it.v}"${it.aba ? ` data-aba="${it.aba}"` : ''}>${esc(it.r)}</button>`).join('')}</div>`).join('');
-    dialogo({ titulo: 'Seções', corpo: `<div class="mais-folha">${corpo}</div>`,
-      aoAbrir: f => f.querySelectorAll('[data-ir-vista]').forEach(b => b.onclick = () => { $('#dlg').close(); irItem(b.dataset.irVista, b.dataset.aba); }) });
+    dialogo({ titulo: 'Seções', corpo: `<button type="button" class="btn mais-busca" data-x="busca">${IC.busca} Buscar em tudo</button><div class="mais-folha">${corpo}</div>`,
+      aoAbrir: f => { f.querySelectorAll('[data-ir-vista]').forEach(b => b.onclick = () => { $('#dlg').close(); irItem(b.dataset.irVista, b.dataset.aba); }); f.querySelector('[data-x=busca]').onclick = () => { $('#dlg').close(); setTimeout(() => P.abrirBusca && P.abrirBusca(), 60); }; } });
   }
   // menu suspenso da seção, no alto de cada página
   function menuSecao() {
@@ -1337,6 +1340,7 @@
       case 'restaurar': return $('#arquivo-oculto').click();
       case 'adicionar': return folhaAdicionar();
       case 'mais': return folhaMais();
+      case 'buscar': return P.abrirBusca && P.abrirBusca();
       case 'nav-grupo': return alternarGrupo(d.grupo);
       case 'ir-item': { const m = el && el.closest('details'); if (m) m.open = false; return irItem(d.v, d.aba); }
       default: if (P.acoes[nome]) return P.acoes[nome](d, el);
@@ -1391,6 +1395,7 @@
   const registrar = (tipo, data, dados, id) => gravar('registros', { tipo, data: data || D.hoje(), dados: dados || {} }, id);
   Object.assign(P, { S, D, U, esc, $, $$, IC, svg, VISTAS, toast, sinc, dialogo, confirmar, gravar, apagar, gravarPrefs, carregar, render, irPara,
     areaDe, corDe, opcoes, opcoesAreas, vazioParaNulo, topo, baixar, capital, itens, salvarItem, registros, registrar,
-    editarTarefa, editarEvento, editarObra, linhaTarefa, porPrazo, avisar });
+    editarTarefa, editarEvento, editarObra, linhaTarefa, porPrazo, avisar, abrir, irItem, folhaAdicionar,
+    navegacao: () => GRUPOS().flatMap(g => g.itens.map(it => ({ ...it, grupo: g.r, ic: g.ic }))) });
   window.Pauta = P;
 })();

@@ -698,7 +698,7 @@
 
   function editarCartaoTexto(c, depois, baralhoId, pre) {
     const novo = !c; pre = pre || {};
-    const d = c ? c.dados : { baralho_id: baralhoId || (daMateria('direito')[0] || {}).id || '', frente: '', verso: '', fonte: pre.fonte || '' };
+    const d = c ? c.dados : { baralho_id: baralhoId || (daMateria('direito')[0] || {}).id || '', frente: pre.tipo === 'lacuna' ? '' : (pre.texto || ''), verso: '', fonte: pre.fonte || '', ...(pre.tipo === 'lacuna' && pre.texto ? { lacunaInicial: pre.texto } : {}) };
     const irmaos = c && d.grupo ? cartoes(d.baralho_id).filter(x => x.dados.grupo === d.grupo) : c ? [c] : [];
     const tipo = d.lacuna ? 'lacuna' : (pre.tipo || 'basico');
     const bs = daMateria('direito');
@@ -708,7 +708,7 @@
         <div data-x="basico" style="margin-top:12px"><label class="campo"><span>Frente (pergunta)</span><textarea name="frente" rows="3" placeholder="ex.: Qual o prazo do recurso ordinário trabalhista?">${esc(d.frente || '')}</textarea></label>
           <label class="campo"><span>Verso (resposta)</span><textarea name="verso" rows="3" placeholder="ex.: 8 dias úteis (CLT, art. 895).">${esc(d.verso || '')}</textarea></label>
           ${novo ? '<label style="display:flex;gap:8px;align-items:center;font-size:.9rem"><input type="checkbox" name="inverso"> Criar também o cartão inverso (do verso para a frente)</label>' : ''}</div>
-        <div data-x="lacuna" style="margin-top:12px"><label class="campo"><span>Texto com lacunas</span><textarea name="lacunas" rows="5" placeholder="ex.: O prazo para contestar é de [[15 dias úteis]] (CPC, art. [[335]]).">${esc(d.lacuna ? d.lacuna.texto : '')}</textarea></label>
+        <div data-x="lacuna" style="margin-top:12px"><label class="campo"><span>Texto com lacunas</span><textarea name="lacunas" rows="5" placeholder="ex.: O prazo para contestar é de [[15 dias úteis]] (CPC, art. [[335]]).">${esc(d.lacuna ? d.lacuna.texto : d.lacunaInicial || '')}</textarea></label>
           <p class="vazio" style="padding:0;font-size:.82rem" data-x="contagem">Ponha entre [[colchetes duplos]] o que deve sumir. Cada lacuna vira um cartão. Dica opcional: [[15 dias::prazo]].</p></div>
         <div class="lado">${campoBaralho(bs, d.baralho_id)}${campoNovoBaralho()}</div>
         <label class="campo"><span>Fonte (opcional)</span><input type="text" name="fonte" value="${esc(d.fonte || '')}" placeholder="CPC, art. 335 · Súmula 331 do TST · aula"></label>
@@ -740,7 +740,7 @@
           const exist = zerar ? irmaos.map(y => ({ ...y, dados: { ...y.dados, srs: { estado: 'novo' } } })) : irmaos;
           n = await salvarLacunas(base, f.elements.lacunas.value.trim(), d.grupo || uid(), exist);
         } else {
-          const dados = { ...d, ...base, frente: f.elements.frente.value.trim(), verso: f.elements.verso.value.trim(), srs: zerar || novo ? { estado: 'novo' } : d.srs, ordem: d.ordem ?? cartoes(bid).length + 1 };
+          const dados = { ...d, lacunaInicial: undefined, ...base, frente: f.elements.frente.value.trim(), verso: f.elements.verso.value.trim(), srs: zerar || novo ? { estado: 'novo' } : d.srs, ordem: d.ordem ?? cartoes(bid).length + 1 };
           if (novo) await S.db.inserir('itens', { tipo: 'cartao', dados }); else await S.db.atualizar('itens', c.id, { dados });
           if (novo && f.elements.inverso.checked) { await S.db.inserir('itens', { tipo: 'cartao', dados: { ...dados, frente: dados.verso, verso: dados.frente, ordem: dados.ordem + 1 } }); n = 2; }
         }
@@ -804,6 +804,8 @@
   }
 
   P.importarLoteTexto = t => importarLote(null, t);
+  P.editarCartaoQualquer = (c, depois) => editarQualquer(c, depois);
+  P.novoCartaoDireito = pre => editarCartaoTexto(null, null, null, pre);
   // depois de registrar uma videoaula: cartões com a aula como fonte
   P.cartoesDaAula = async (esp, modulo, titulo) => {
     const tr = esp.trilha === 'processo' ? 'processo' : 'direito';

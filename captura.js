@@ -199,7 +199,7 @@
   P.ganchos.hojeTopo.push(() => caixa('hoje'));
   P.ganchos.adicionar.unshift({ r: 'Escrever ou falar', i: IC.mais, fn: () => dialogoCaptura() });
   document.addEventListener('keydown', ev => {
-    if ((ev.ctrlKey || ev.metaKey) && ev.key.toLowerCase() === 'k') { ev.preventDefault(); dialogoCaptura(); }
+    if ((ev.ctrlKey || ev.metaKey) && ev.key.toLowerCase() === 'k' && !P.abrirBusca) { ev.preventDefault(); dialogoCaptura(); }
   });
 
   // ------------------------------------------------------------------

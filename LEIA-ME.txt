@@ -2,6 +2,22 @@ PAUTA (v2.5)
 Metas, tarefas, estudos, treinos, alimentação, carreira, bibliografia e edital
 do mestrado. Os dados ficam on-line, então o celular e o computador veem a mesma coisa.
 
+NOVO NA 2.13
+- Busca universal: Ctrl+K (ou /) no computador, botão Buscar na barra
+  lateral e a lupa no topo de cada página no celular. Procura em tudo
+  (pendências, compromissos, inclusive os do Google, obras, cartões,
+  baralhos, notas, videoaulas, projetos de escrita, casa, metas, leitura,
+  hobbies, produção acadêmica e currículos), leva a qualquer página e
+  executa comandos (comece com > para ver só comandos e # para só notas).
+  Sem resultado, oferece criar o compromisso, a tarefa ou a nota.
+- Notas (Estudos › Notas): notas rápidas com marcação simples (# título,
+  - lista, **negrito**, > citação), marcadores e notas fixadas. Ao digitar
+  [[ a busca abre dentro do texto e liga a nota a qualquer item ou a outra
+  nota (também dá para criar a nota ligada ali mesmo). Cada nota mostra o
+  que ela liga e onde é citada; pendências e obras mostram as notas ligadas
+  e ganham o botão "+ Nota". Uma nota (ou o trecho selecionado) vira
+  cartões de Direito ou tarefa. Salva sozinha enquanto você escreve.
+
 NOVO NA 2.12
 - Estudos › Inglês › Baralhos: botões "Baralho" (cria um baralho de inglês
   novo, ex.: "Dr. Hayes · aulas") e "Importar em lote" (cola várias frases,
