@@ -2,6 +2,14 @@ PAUTA (v2.5)
 Metas, tarefas, estudos, treinos, alimentação, carreira, bibliografia e edital
 do mestrado. Os dados ficam on-line, então o celular e o computador veem a mesma coisa.
 
+NOVO NA 2.15
+- Correção: o app não abre mais "do zero" (tela de boas-vindas) quando a internet ou o
+  GitHub falham por um instante durante uma atualização. Antes, se o config.js não
+  carregava, o app entrava em modo demonstração, vazio. Agora a configuração fica
+  guardada no aparelho, respostas de erro do servidor usam a cópia local e as
+  boas-vindas só aparecem depois de confirmar duas vezes que o banco está vazio.
+  Os dados nunca estiveram em risco: ficam no Supabase.
+
 NOVO NA 2.14
 - Importar aula (baralhos de inglês): cada áudio agora é encaixado na
   frase certa pelo próprio nome do arquivo. O número (001, 002, 003…) dá a

@@ -1,6 +1,6 @@
 // PAUTA · service worker
 // Para publicar uma versão nova, mude o número abaixo (pauta-v2 -> pauta-v3).
-const V = 'pauta-v20';
+const V = 'pauta-v21';
 const SHELL = ['./', './index.html', './app.js', './util.js', './dados.js', './onenote.js', './semente.js', './config.js', './metas.js', './estudos.js', './corpo.js', './carreira.js', './hobbies.js', './processo.js', './legale.js', './baralhos.js', './casa.js', './avisos.js', './captura.js', './revisoes.js', './roteiro.js', './escrita.js', './offline.js', './agenda.js', './busca.js', './notas.js', './jogo.js',
   './manifest.webmanifest', './icon-192.png', './icon-512.png', './maskable-512.png'];
 
@@ -33,11 +33,14 @@ self.addEventListener('fetch', e => {
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
+  // Uma resposta de erro (ex.: 404 por alguns segundos enquanto o GitHub publica uma versão) não
+  // vale: usa a cópia guardada. Sem isso, um config.js "não encontrado" abria o app em modo demonstração.
+  const guardada = () => caches.match(req, { ignoreSearch: true }).then(r => r || (req.mode === 'navigate' ? caches.match('./index.html') : null));
   e.respondWith(
-    fetch(req, { cache: 'no-cache' }).then(r => {
-      if (r.ok && !url.search) { const copia = r.clone(); caches.open(V).then(c => c.put(req, copia)); }
-      return r;
-    }).catch(() => caches.match(req, { ignoreSearch: true }).then(r => r || caches.match('./index.html')))
+    fetch(req, { cache: 'no-cache' }).then(async r => {
+      if (r.ok) { if (!url.search) { const copia = r.clone(); caches.open(V).then(c => c.put(req, copia)); } return r; }
+      return (await guardada()) || r;
+    }).catch(async () => (await guardada()) || Response.error())
   );
 });
 

@@ -216,7 +216,13 @@
   }
 
   function criarArmazem() {
-    const c = window.CONFIG || {};
+    let c = window.CONFIG || {};
+    // a configuração (endereço e chave pública do Supabase) fica guardada no aparelho: se o config.js
+    // falhar ao carregar, o app usa a cópia em vez de abrir vazio, em modo demonstração
+    try {
+      if (c.supabaseUrl && c.supabaseKey) localStorage.setItem('pauta.config', JSON.stringify({ supabaseUrl: c.supabaseUrl, supabaseKey: c.supabaseKey, microsoftClientId: c.microsoftClientId || '' }));
+      else { const g = JSON.parse(localStorage.getItem('pauta.config') || 'null'); if (g && g.supabaseUrl) { c = g; window.CONFIG = { ...(window.CONFIG || {}), ...g }; } }
+    } catch {}
     if (c.supabaseUrl && c.supabaseKey) return new ArmazemNuvem(c.supabaseUrl, c.supabaseKey);
     return new ArmazemLocal();
   }

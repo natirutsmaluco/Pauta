@@ -6,7 +6,7 @@
   const { D, esc } = U;
   const $ = (s, r = document) => r.querySelector(s);
   const $$ = (s, r = document) => [...r.querySelectorAll(s)];
-  const VERSAO = '2.14';
+  const VERSAO = '2.15';
 
   const STATUS = ['A fazer', 'Em andamento', 'Feito', 'Adiado'];
   const STATUS_BIB = ['A ler', 'Lendo', 'Lido', 'Fichado'];
@@ -1048,6 +1048,12 @@
   // ------------------------------------------------------------------
   // primeiro acesso
   // ------------------------------------------------------------------
+  // confirma, com uma segunda leitura, que não há nada no banco antes de oferecer a configuração inicial
+  async function bancoVazio() {
+    if (S.db.modo === 'demo') return !(localStorage.getItem('pauta.config') || localStorage.getItem('pauta.fila'));
+    try { const [a, t, i] = await Promise.all([S.db.listar('areas'), S.db.listar('tarefas'), S.db.listar('itens')]); if (a.length || t.length || i.length) { await carregar(true); render(); return false; } return true; }
+    catch { return false; }
+  }
   function boasVindas() {
     const SM = window.SEMENTE || { areas: [], tarefas: [], referencias: [] };
     dialogo({
@@ -1359,7 +1365,7 @@
     S.vista = location.hash.slice(1) || 'hoje';
     if (!await carregar()) { render(); return; }
     render();
-    if (!S.areas.length) boasVindas();
+    if (!S.areas.length && await bancoVazio()) boasVindas();
     else if (!S.metas.length && !S.prefs.novidadesV2) novidades();
     P.ganchos.aoCarregar.forEach(f => f());
     setInterval(verificarLembretes, 60000); setTimeout(verificarLembretes, 3000);
