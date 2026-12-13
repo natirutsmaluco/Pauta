@@ -6,7 +6,7 @@
   const { D, esc } = U;
   const $ = (s, r = document) => r.querySelector(s);
   const $$ = (s, r = document) => [...r.querySelectorAll(s)];
-  const VERSAO = '2.15';
+  const VERSAO = '2.16';
 
   const STATUS = ['A fazer', 'Em andamento', 'Feito', 'Adiado'];
   const STATUS_BIB = ['A ler', 'Lendo', 'Lido', 'Fichado'];
@@ -130,6 +130,10 @@
     f.onclick = ev => { if (ev.target.closest('[data-fechar]')) { ev.preventDefault(); dlg.close(); } };
     if (dlg.open) dlg.close();
     dlg.showModal();
+    // O navegador avisa o "fechou" da janela anterior só depois que a nova já abriu. Esse aviso
+    // atrasado fazia toda confirmação aberta de dentro de outra janela (ex.: Excluir baralho)
+    // responder "não" sozinha. Enquanto a janela está aberta, o aviso é ignorado.
+    if (!dlg._guarda) { dlg._guarda = true; dlg.addEventListener('close', ev => { if (dlg.open) ev.stopImmediatePropagation(); }); }
     const primeiro = f.querySelector('.conteudo input:not([type=hidden]):not([type=checkbox]), .conteudo textarea, .conteudo select');
     if (primeiro && window.matchMedia('(min-width: 900px)').matches) primeiro.focus();
     if (aoAbrir) aoAbrir(f);
