@@ -500,8 +500,8 @@
     return { linhas, coloridos };
   }
   const lixo = l => !l || /^CIMV\b/i.test(l) || /^©/.test(l) || /^[A-Za-z0-9+/]{12,}={0,2}$/.test(l) || /^\d+$/.test(l);
-  const PT = /[ãõçáéíóúâêôà]|\b(que|de|uma?|ele|ela|eles|elas|não|era|tinha|foi|para|com|seu|sua|dela|dele|você|mesmo|agora|mais|muito|isso|esse|essa|está|estava)\b/gi;
-  const EN = /\b(the|and|was|were|of|to|his|her|she|he|they|it|had|have|is|are|for|with|what|which|now|once|their|you|yourself)\b/gi;
+  const PT = /[ãõçáéíóúâêôà]|\b(que|de|da|do|das|dos|no|na|nos|nas|em|uma?|uns|umas|e|os|as|ao|aos|pelo|pela|ele|ela|eles|elas|não|era|eram|tinha|foi|para|com|seu|sua|seus|suas|dela|dele|deles|delas|você|mesmo|agora|mais|muito|isso|esse|essa|este|esta|está|estava|mas|como|quando|onde|quem|qual|são|eu|nós|lhe|então)\b/gi;
+  const EN = /\b(the|and|was|were|of|to|in|on|at|from|by|an|his|her|she|he|they|it|had|have|has|is|are|be|been|for|with|what|which|who|now|once|their|them|you|your|yourself|that|this|there|then|when|where|would|could|did|do|not|but|so|very|said|will)\b/gi;
   const idioma = l => { const p = (l.match(PT) || []).length, e = (l.match(EN) || []).length; return p > e ? 'pt' : e > p ? 'en' : null; };
   // transforma as linhas do "Texto linha a linha" em pares inglês/português
   function pares(linhas, coloridos) {
@@ -523,7 +523,83 @@
       else if (!out.length || out[out.length - 1].pt) out.push({ en: '', pt: blocos[i].t });
     }
     const marca = t => { const tr = []; for (const c of coloridos) if (c.length > 1 && t.includes(c) && !tr.includes(c)) tr.push(c); return juntarTrechos(t, tr); };
-    return { titulo, texto, pares: out.map(p => ({ ...p, destaques: marca(p.en), destaques_pt: marca(p.pt) })) };
+    return { titulo, texto, coloridos, marca, pares: out.map(p => ({ ...p, destaques: marca(p.en), destaques_pt: marca(p.pt) })) };
+  }
+
+  // ------------------------------------------------------------------
+  // alinhamento pelos áudios: o número dá a ordem e o começo da frase no
+  // nome do arquivo ("004 and now she") diz onde a frase começa no texto.
+  // Cada frase vai do começo dela até o começo da próxima; a tradução
+  // acompanha (e é dividida na pontuação quando uma linha do PDF juntou
+  // duas frases).
+  // ------------------------------------------------------------------
+  // texto normalizado (minúsculas, só letras e números) com o mapa de volta para o original
+  function normalizado(t) {
+    let n = '', mapa = [], esp = true;
+    const base = t.normalize('NFD');
+    for (let i = 0; i < base.length; i++) {
+      const ch = base[i];
+      if (/[\u0300-\u036f]/.test(ch)) continue;
+      const c = ch.toLowerCase();
+      if (/[a-z0-9]/.test(c)) { n += c; mapa.push(i); esp = false; }
+      else if (/['’]/.test(c)) { /* contrações: didn't = didnt */ }
+      else if (!esp) { n += ' '; mapa.push(i); esp = true; }
+    }
+    // o mapa aponta para posições na string NFD; orig() converte para a original
+    return { n, mapa, nfd: base };
+  }
+  function cortar(t, partes) {
+    // divide t em `partes` pedaços, preferindo pontuação perto de cortes proporcionais
+    if (partes <= 1 || !t) return [t];
+    const out = []; let resto = t;
+    for (let k = partes; k > 1; k--) {
+      const alvo = resto.length / k, cands = [...resto.matchAll(/[,;:.!?]["”’)]?\s+/g)].map(m => m.index + m[0].length);
+      const corte = cands.length ? cands.reduce((a, b) => Math.abs(b - alvo) < Math.abs(a - alvo) ? b : a) : (resto.indexOf(' ', Math.round(alvo)) + 1 || Math.round(alvo));
+      out.push(resto.slice(0, corte).trim()); resto = resto.slice(corte);
+    }
+    out.push(resto.trim());
+    return out;
+  }
+  function alinhar(r, audios) {
+    const fonte = r.pares.map(p => p.en).filter(Boolean).join(' ').replace(/\s+/g, ' ').trim();
+    const usarTreino = r.texto && r.texto.length > fonte.length * 0.8;
+    const base = (usarTreino ? r.texto : fonte).replace(/\s+/g, ' ').trim();
+    const N = normalizado(base), achados = [], faltando = [];
+    let de = 0;
+    for (const a of audios) {
+      const dica = normalizado(dicaDoArquivo(a.name)).n.trim();
+      let pos = dica ? N.n.indexOf(dica, de) : -1;
+      // tolera diferença no fim da dica (ex.: nome cortado no meio da palavra)
+      for (let corte = dica.length - 1; pos < 0 && corte >= Math.min(8, dica.length); corte--) pos = N.n.indexOf(dica.slice(0, corte), de);
+      if (pos < 0) { faltando.push(a); achados.push(null); continue; }
+      achados.push(pos); de = pos + 1;
+    }
+    if (achados.filter(x => x != null).length < Math.ceil(audios.length * 0.6)) return null; // não deu para alinhar: volta para o modo antigo
+    const orig = i => { const k = N.mapa[i]; return k == null ? base.length : base.normalize('NFD').slice(0, k).normalize('NFC').length; };
+    const inicios = achados.map(p => p == null ? null : orig(p));
+    // frases em inglês: de um começo até o próximo começo achado
+    const linhas = audios.map((a, i) => {
+      if (inicios[i] == null) return { en: '', pt: '', audio: a, faltou: true };
+      let j = i + 1; while (j < inicios.length && inicios[j] == null) j++;
+      const fim = j < inicios.length ? inicios[j] : base.length;
+      return { en: base.slice(inicios[i], fim).trim(), pt: '', audio: a, ini: inicios[i], fim };
+    });
+    // tradução: cada par do PDF vai para a(s) frase(s) que cobrem o começo dele
+    const B = normalizado(base); let cursor = 0;
+    const pts = linhas.map(() => []);
+    for (const p of r.pares) {
+      if (!p.en || !p.pt) continue;
+      const pe = normalizado(p.en).n.trim(); if (!pe) continue;
+      let pos = B.n.indexOf(pe.slice(0, Math.min(40, pe.length)), cursor); if (pos < 0) pos = B.n.indexOf(pe.slice(0, 15), cursor); if (pos < 0) continue;
+      cursor = pos + 1;
+      const ini = orig(pos), fimP = orig(Math.min(B.mapa.length - 1, pos + pe.length));
+      const cobre = linhas.map((l, k) => (l.ini != null && l.ini < fimP - 2 && l.fim > ini + 2) ? k : -1).filter(k => k >= 0);
+      if (!cobre.length) continue;
+      if (cobre.length === 1) pts[cobre[0]].push(p.pt);
+      else cortar(p.pt, cobre.length).forEach((pedaco, m) => pts[cobre[m]].push(pedaco));
+    }
+    linhas.forEach((l, k) => { l.pt = pts[k].join(' ').replace(/\s+/g, ' ').trim(); l.destaques = r.marca ? r.marca(l.en) : []; l.destaques_pt = r.marca ? r.marca(l.pt) : []; });
+    return { linhas, faltando, usarTreino };
   }
   // trechos coloridos vizinhos (separados só por espaço) viram um trecho só
   function juntarTrechos(t, tr) {
@@ -562,20 +638,28 @@
             let r = { titulo: '', texto: '', pares: [] };
             if (f.elements.pdf.files[0]) { const x = await lerPdf(f.elements.pdf.files[0]); r = pares(x.linhas, x.coloridos); }
             else if (f.elements.colado.value.trim()) r = pares(['Texto linha a linha', ...f.elements.colado.value.split(/\r?\n/).map(l => l.trim()).filter(Boolean)], []);
+            const numerados = audios.filter(x => numDoArquivo(x.name) != null).sort((a, b) => numDoArquivo(a.name) - numDoArquivo(b.name));
+            const al = numerados.length && numerados.length === audios.length && r.pares.length ? alinhar(r, numerados) : null;
             const n = Math.max(r.pares.length, audios.length);
-            lido = { ...r, linhas: [...Array(n)].map((_, i) => {
+            lido = al ? { ...r, linhas: al.linhas } : { ...r, linhas: [...Array(n)].map((_, i) => {
               const a = audios.find(x => numDoArquivo(x.name) === i + 1) || (audios.every(x => numDoArquivo(x.name) == null) ? audios[i] : null);
               const p = r.pares[i] || { en: a ? dicaDoArquivo(a.name) + '…' : '', pt: '', destaques: [], destaques_pt: [] };
               return { ...p, audio: a || null };
             }) };
             if (!f.elements.nome.value && r.titulo) f.elements.nome.value = r.titulo;
             const avisos = [];
-            if (audios.length && r.pares.length && audios.length !== r.pares.length) avisos.push(`São ${audios.length} áudios e ${r.pares.length} frases. Confira a correspondência abaixo.`);
-            lido.linhas.forEach((l, i) => { if (l.audio && l.en && !l.en.toLowerCase().replace(/[^a-z ]/g, '').startsWith(dicaDoArquivo(l.audio.name).toLowerCase().replace(/[^a-z ]/g, '').slice(0, 12))) avisos.push(`Frase ${i + 1}: o nome do áudio (“${dicaDoArquivo(l.audio.name)}”) não bate com o começo da frase.`); });
+            if (al) {
+              const furos = numerados.map((a, i) => numDoArquivo(a.name) !== i + 1 ? i + 1 : 0).filter(Boolean);
+              if (furos.length) avisos.push(`A numeração dos áudios tem buracos ou repetições (posição ${furos[0]}). Confira se todos os arquivos foram escolhidos.`);
+              if (al.faltando.length) avisos.push(`Não achei no texto o começo de ${al.faltando.length} áudio(s): ${al.faltando.slice(0, 4).map(a => '“' + a.name + '”').join(', ')}. Preencha essas frases abaixo.`);
+              if (lido.linhas.some(l => l.en && !l.pt)) avisos.push('Alguma(s) frase(s) ficou(aram) sem tradução. Confira abaixo.');
+            } else if (audios.length && r.pares.length && audios.length !== r.pares.length) avisos.push(`São ${audios.length} áudios e ${r.pares.length} frases. Confira a correspondência abaixo.`);
+            if (!al) lido.linhas.forEach((l, i) => { if (l.audio && l.en && !l.en.toLowerCase().replace(/[^a-z ]/g, '').startsWith(dicaDoArquivo(l.audio.name).toLowerCase().replace(/[^a-z ]/g, '').slice(0, 12))) avisos.push(`Frase ${i + 1}: o nome do áudio (“${dicaDoArquivo(l.audio.name)}”) não bate com o começo da frase.`); });
             prev.innerHTML = `${avisos.length ? `<div class="aviso-box" style="margin-bottom:8px">${avisos.map(esc).join('<br>')}</div>` : ''}
-              <p class="vazio" style="padding:0 0 6px;font-size:.85rem">${lido.linhas.length} cartões. Corrija o que precisar; os *asteriscos* marcam os destaques.</p>
+              <p class="vazio" style="padding:0 0 6px;font-size:.85rem">${lido.linhas.length} cartões${al ? ', na ordem dos áudios (001, 002…), cada um com a frase que começa como o nome do arquivo' : ''}. Corrija o que precisar; os *asteriscos* marcam os destaques.</p>
               <div class="imp-tab">${lido.linhas.map((l, i) => `<div class="imp-linha"><span class="num">${i + 1}</span>
                 ${l.audio ? `<button type="button" class="btn pequeno" data-x="prev-ouvir" data-i="${i}" title="${esc(l.audio.name)}">▶</button>` : '<span class="vazio" style="padding:0;font-size:.75rem">sem áudio</span>'}
+                ${l.audio ? `<span class="imp-arq${l.faltou ? ' falta' : ''}" title="${esc(l.audio.name)}">${esc(l.audio.name.replace(/\.[a-z0-9]+$/i, ''))}</span>` : ''}
                 <div class="imp-campos"><input type="text" data-i="${i}" data-c="en" lang="en" value="${esc(comAsteriscos(l.en, l.destaques))}"><input type="text" data-i="${i}" data-c="pt" value="${esc(comAsteriscos(l.pt, l.destaques_pt))}"></div></div>`).join('')}</div>
               ${r.texto ? `<details style="margin-top:6px"><summary class="vazio" style="cursor:pointer;padding:0">Texto para treinamento (vai junto com o baralho)</summary><p lang="en">${esc(r.texto)}</p></details>` : ''}`;
             prev.querySelectorAll('[data-x=prev-ouvir]').forEach(b => b.onclick = () => { const a = lido.linhas[Number(b.dataset.i)].audio; tocador.src = URL.createObjectURL(a); tocador.play(); });

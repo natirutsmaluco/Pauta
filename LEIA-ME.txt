@@ -2,6 +2,16 @@ PAUTA (v2.5)
 Metas, tarefas, estudos, treinos, alimentação, carreira, bibliografia e edital
 do mestrado. Os dados ficam on-line, então o celular e o computador veem a mesma coisa.
 
+NOVO NA 2.14
+- Importar aula (baralhos de inglês): cada áudio agora é encaixado na
+  frase certa pelo próprio nome do arquivo. O número (001, 002, 003…) dá a
+  ordem dos cartões e o começo da frase no nome ("004 and now she") mostra
+  onde ela começa no texto; a frase vai até o começo da próxima. Assim,
+  linhas do PDF quebradas em duas, ou duas frases numa linha só, não
+  embaralham mais os áudios. A tradução acompanha (e é dividida na
+  pontuação quando preciso). A prévia mostra o nome de cada áudio ao lado
+  da frase e avisa se faltar algum número ou se um começo não for achado.
+
 NOVO NA 2.13
 - Busca universal: Ctrl+K (ou /) no computador, botão Buscar na barra
   lateral e a lupa no topo de cada página no celular. Procura em tudo
