@@ -2,6 +2,12 @@ PAUTA (v2.5)
 Metas, tarefas, estudos, treinos, alimentação, carreira, bibliografia e edital
 do mestrado. Os dados ficam on-line, então o celular e o computador veem a mesma coisa.
 
+NOVO NA 2.17
+- Casa: botão "Carol" em cada tarefa pendente (e "Carol fez" na lista de um cômodo).
+  A tarefa fica como feita (sai das pendências e a recorrência segue a partir dela),
+  mas não conta XP, horas, conquistas nem a retrospectiva: só o que você faz entra
+  nos seus números. Para desfazer, desmarque a tarefa.
+
 NOVO NA 2.16
 - Correção: as confirmações abertas de dentro de outra janela (Excluir baralho, Excluir
   cartão e outras) respondiam "não" sozinhas, antes do clique, e nada era excluído.

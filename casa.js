@@ -53,7 +53,11 @@
   const tarefas = () => todas().filter(ativa);
   const sugestoes = () => todas().filter(t => !ativa(t));
   const comodo = id => COMODOS.find(c => c.id === id) || EXTRAS.find(c => c.id === id) || { id, nome: id };
-  const feitos = () => P.registros('casa', r => r.dados.quem !== 'carol');
+  // feitos: tudo o que foi realizado (vale para pendências e recorrência), por você ou pela Carol.
+  // meus: só o que você fez (XP, horas e indicadores). Os da Carol não contam em nada seu.
+  const daCarol = r => !!r && r.dados.quem === 'carol';
+  const feitos = () => P.registros('casa');
+  const meus = () => feitos().filter(r => !daCarol(r));
   const hoje = () => D.hoje();
   const somaDias = (iso, n) => D.iso(D.soma(D.data(iso), n));
   const diasEntre = (a, b) => Math.round((D.data(b) - D.data(a)) / 864e5);
@@ -159,12 +163,13 @@
   // linhas e página
   // ------------------------------------------------------------------
   function linhaOcorrencia(o, iso) {
-    const t = o.t, d = t.dados, reg = regHoje(t, o.turno), feito = !!reg, atraso = diasEntre(o.p, iso || hoje());
+    const t = o.t, d = t.dados, reg = regHoje(t, o.turno), feito = !!reg, carol = daCarol(reg), atraso = diasEntre(o.p, iso || hoje());
     return `<div class="item casa-item${feito ? ' feito' : ''}">
       <button class="check" aria-pressed="${feito}" data-acao="casa-feito" data-id="${t.id}" data-turno="${o.turno || ''}" aria-label="${feito ? 'Desmarcar' : 'Marcar como feita'}: ${esc(d.nome)}"></button>
       <div class="corpo" data-acao="casa-tarefa-editar" data-id="${t.id}" style="cursor:pointer"><div class="titulo">${esc(d.nome)}${o.turno ? ` <span class="vazio" style="padding:0;font-weight:400">· ${TURNOS[o.turno]}</span>` : ''}</div>
-        <div class="meta">${esc(comodo(d.comodo).nome)} · ${esc(textoRec(rec(t)))}${d.minutos ? ` · ${d.minutos} min` : ''}${!feito && atraso > 0 ? ` · <span class="atrasado">${atraso} dia(s) de atraso</span>` : ''}</div></div>
-      <span class="pilula xp" title="XP desta tarefa">+${PESOS[(reg ? reg.dados.peso : d.peso) || 2][1]}</span></div>`;
+        <div class="meta">${esc(comodo(d.comodo).nome)} · ${esc(textoRec(rec(t)))}${d.minutos ? ` · ${d.minutos} min` : ''}${carol ? ' · feita pela Carol' : ''}${!feito && atraso > 0 ? ` · <span class="atrasado">${atraso} dia(s) de atraso</span>` : ''}</div></div>
+      ${!feito ? `<button class="btn pequeno casa-carol" data-acao="casa-carol" data-id="${t.id}" data-turno="${o.turno || ''}" title="Marcar como feita pela Carol (não conta XP nem horas para você)">Carol</button>` : ''}
+      ${carol ? '<span class="pilula carol" title="Feita pela Carol: não conta XP nem horas para você">Carol</span>' : `<span class="pilula xp" title="XP desta tarefa">+${PESOS[(reg ? reg.dados.peso : d.peso) || 2][1]}</span>`}</div>`;
   }
   // nomes das tarefas de um dia (para os avisos): hoje inclui as atrasadas e tira as já feitas
   P.casaDoDia = iso => iso === hoje() ? ocorrencias(hoje()).filter(o => !feitoHoje(o.t, o.turno)).map(o => o.t.dados.nome + (o.turno ? ' (' + TURNOS[o.turno].toLowerCase() + ')' : ''))
@@ -191,7 +196,7 @@
     const ordemComodo = id => ['caes', ...COMODOS.map(x => x.id), 'geral'].indexOf(id);
     const lista = oc.filter(o => !selecionado || o.t.dados.comodo === selecionado)
       .sort((a, b) => feitoHoje(a.t, a.turno) - feitoHoje(b.t, b.turno) || ordemComodo(a.t.dados.comodo) - ordemComodo(b.t.dados.comodo) || a.p.localeCompare(b.p));
-    const mes = h.slice(0, 7), doMes = feitos().filter(r => r.data.startsWith(mes));
+    const mes = h.slice(0, 7), doMes = meus().filter(r => r.data.startsWith(mes)), daCarolMes = feitos().filter(r => daCarol(r) && r.data.startsWith(mes)).length;
     const xpMes = doMes.reduce((a, r) => a + PESOS[r.dados.peso || 2][1], 0), minMes = doMes.reduce((a, r) => a + (Number(r.dados.minutos) || 0), 0);
     const porComodo = {}; doMes.forEach(r => { porComodo[r.dados.comodo] = (porComodo[r.dados.comodo] || 0) + 1; });
     const sel = selecionado ? comodo(selecionado) : null;
@@ -217,9 +222,10 @@
           <div class="lista">${doComodo.map(t => { const p = ativa(t) ? proxima(t) : null, u = ultima(t), at = p ? diasEntre(p, h) : 0;
             return `<div class="item" data-acao="casa-tarefa-editar" data-id="${t.id}"><div class="corpo"><div class="titulo">${esc(t.dados.nome)}${ativa(t) ? '' : ' <span class="pilula">sugestão</span>'}</div>
               <div class="meta">${esc(textoRec(rec(t)))} · ${u ? 'última vez ' + D.relativo(u) : 'nunca registrada'}${p ? ' · ' + (at > 0 ? `<span class="atrasado">atrasada há ${at} dia(s)</span>` : at === 0 ? 'vence hoje' : 'próxima ' + D.relativo(p)) : ''}</div></div>
-              ${ativa(t) && !turnosDe(t).length ? `<button class="btn pequeno" data-acao="casa-antecipar" data-id="${t.id}">Fiz hoje</button>` : ''}</div>`; }).join('') || '<p class="vazio">Nenhuma tarefa neste cômodo.</p>'}</div></section>` : ''}
+              ${ativa(t) && !turnosDe(t).length && !feitoHoje(t, null) ? `<button class="btn pequeno" data-acao="casa-antecipar" data-id="${t.id}">Fiz hoje</button><button class="btn pequeno" data-acao="casa-carol" data-id="${t.id}" title="Não conta XP nem horas para você">Carol fez</button>` : ''}</div>`; }).join('') || '<p class="vazio">Nenhuma tarefa neste cômodo.</p>'}</div></section>` : ''}
         <section class="cartao"><h2>Seu trabalho doméstico em ${esc(D.mesAno(new Date()).toLowerCase())}</h2>
           <div class="kpis"><div class="kpi"><b class="num">${doMes.length}</b><span>tarefas</span></div><div class="kpi"><b class="num">${(Math.round(minMes / 6) / 10).toLocaleString('pt-BR')}</b><span>horas</span></div><div class="kpi"><b class="num">${xpMes}</b><span>XP</span></div></div>
+          ${daCarolMes ? `<p class="vazio" style="font-size:.85rem">Além disso, ${daCarolMes} tarefa(s) feita(s) pela Carol (fora dos seus números).</p>` : ''}
           ${Object.keys(porComodo).length ? `<p class="vazio" style="font-size:.85rem">Mais feito: ${Object.entries(porComodo).sort((a, b) => b[1] - a[1]).slice(0, 4).map(([k, n]) => `${esc(comodo(k).nome)} (${n})`).join(', ')}.</p>` : ''}</section>
         <section class="cartao"><h2>Sugestões <span class="n">${sug.length}</span></h2>
           <p class="vazio" style="padding:0 0 6px;font-size:.85rem">Tarefas desligadas. Toque numa para definir a recorrência e ela entra na rotina.</p>
@@ -234,11 +240,13 @@
   // ------------------------------------------------------------------
   // ações
   // ------------------------------------------------------------------
-  async function marcar(id, turno) {
+  // quem: null = você; 'carol' = feita pela Carol (registra que foi feita, sem XP nem horas para você)
+  async function marcar(id, turno, quem) {
     const t = todas().find(x => x.id === id); if (!t) return;
     const reg = regHoje(t, turno || null);
     if (reg) return P.apagar('registros', reg.id);
-    await P.registrar('casa', hoje(), { tarefa_id: id, comodo: t.dados.comodo, turno: turno || null, peso: t.dados.peso || 2, minutos: t.dados.minutos || 0, nome: t.dados.nome });
+    await P.registrar('casa', hoje(), { tarefa_id: id, comodo: t.dados.comodo, turno: turno || null, peso: t.dados.peso || 2, minutos: t.dados.minutos || 0, nome: t.dados.nome, ...(quem ? { quem } : {}) });
+    if (quem === 'carol') P.toast('Registrada como feita pela Carol.');
   }
   async function carregarSugestoes() {
     const ja = new Set(todas().map(t => t.dados.comodo + '|' + t.dados.nome));
@@ -314,6 +322,7 @@
     'ir-casa': () => P.irPara('casa'),
     'casa-feito': d => marcar(d.id, d.turno || null),
     'casa-antecipar': d => marcar(d.id, null),
+    'casa-carol': d => marcar(d.id, d.turno || null, 'carol'),
     'casa-comodo': d => { selecionado = d.id || null; P.render(); },
     'casa-ajustes': () => ajustes(),
     'casa-sugestoes': () => carregarSugestoes(),
