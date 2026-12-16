@@ -2,6 +2,10 @@ PAUTA (v2.5)
 Metas, tarefas, estudos, treinos, alimentação, carreira, bibliografia e edital
 do mestrado. Os dados ficam on-line, então o celular e o computador veem a mesma coisa.
 
+NOVO NA 2.19
+- O aviso de "sem voz em inglês" agora diz o que fazer: abrir o app no Chrome ou no Edge
+  (trazem vozes em inglês) ou instalar a voz em inglês no Windows e reabrir o navegador.
+
 NOVO NA 2.18
 - Correção: a voz do navegador nos cartões de inglês lia em português. Agora o app escolhe
   uma voz inglesa instalada (de preferência en-US) em vez de depender da voz padrão do

@@ -136,7 +136,7 @@
   function falarIngles(texto, lento) {
     const dizer = () => {
       const v = vozesEn || (vozesEn = achaVoz());
-      if (!v && !speechSynthesis._avisou) { speechSynthesis._avisou = true; P.toast('Este aparelho não tem voz em inglês instalada. Instale uma nas configurações de voz do sistema (texto para fala) ou importe o áudio do curso.', 'erro'); }
+      if (!v && !speechSynthesis._avisou) { speechSynthesis._avisou = true; P.toast('Este navegador não achou voz em inglês. Abra o app no Chrome ou no Edge (trazem vozes em inglês prontas) ou instale a voz em inglês no Windows: Configurações > Hora e idioma > Fala > Adicionar vozes. Depois feche e abra o navegador.', { tipo: 'erro', duracao: 12000 }); }
       speechSynthesis.cancel();
       const u = new SpeechSynthesisUtterance(texto);
       if (v) { u.voice = v; u.lang = v.lang; } else u.lang = 'en-US';
