@@ -32,7 +32,7 @@
     const dias = fim >= de ? diasEntre(de, fim) : [];
     const xpDia = new Map(dias.map(d => [d, j.dia.get(d) || 0]));
     const trilhas = Object.keys(P.TRILHAS || {}).map(t => ({ t, min: P.minutosEstudo ? P.minutosEstudo(t, de, ate) : 0 })).filter(x => x.min).sort((a, b) => b.min - a.min);
-    const anki = R('anki'), casa = R('casa', r => r.dados.quem !== 'carol');
+    const anki = R('anki'), casa = R('casa', r => !r.dados.quem);
     const pesos = R('peso').sort((a, b) => a.data.localeCompare(b.data));
     const livros = [...S.bibliografia.filter(o => dentro(o.concluido_em)).map(o => ({ titulo: o.titulo, tipo: 'estudo', data: o.concluido_em })),
       ...P.itens('literatura').filter(l => l.dados.status === 'Lido' && dentro(l.dados.fim)).map(l => ({ titulo: l.dados.titulo, autor: l.dados.autor, tipo: 'literatura', data: l.dados.fim }))].sort((a, b) => a.data.localeCompare(b.data));

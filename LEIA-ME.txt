@@ -2,6 +2,13 @@ PAUTA (v2.5)
 Metas, tarefas, estudos, treinos, alimentação, carreira, bibliografia e edital
 do mestrado. Os dados ficam on-line, então o celular e o computador veem a mesma coisa.
 
+NOVO NA 2.20
+- Baralhos: as colunas Novos / Aprend. / Revisar e o botão Estudar agora ficam alinhados
+  com os cabeçalhos em todas as linhas, qualquer que seja o tamanho do nome do baralho.
+- Casa: botão "Hoje não" em cada tarefa (e na lista do cômodo). Dispensa a tarefa só no
+  dia de hoje: ela some da lista de hoje, segue nos outros dias normalmente e não conta
+  XP nem horas. Aparece "Desfazer" logo depois, ou desmarque a tarefa a qualquer momento.
+
 NOVO NA 2.19
 - O aviso de "sem voz em inglês" agora diz o que fazer: abrir o app no Chrome ou no Edge
   (trazem vozes em inglês) ou instalar a voz em inglês no Windows e reabrir o navegador.

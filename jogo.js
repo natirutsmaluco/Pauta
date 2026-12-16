@@ -86,7 +86,7 @@
         case 'hobby': add(iso, XP.hobbyVez); break;
         case 'anki': add(iso, XP.cartao * Math.min(60, Number(d.revisoes) || 0)); break;
         case 'casa': {
-          if (d.quem === 'carol') break; // registros antigos de outra pessoa não contam
+          if (d.quem) break; // feita pela Carol ou dispensada no dia: não conta para você
           add(iso, [0, XP.casaLeve, XP.casaMedia, XP.casaPesada][Number(d.peso) || 2]);
           c.casaTarefas++; c.casaMin += Number(d.minutos) || 0; casaDias.add(iso);
           if (d.comodo === 'caes') c.casaCaes++; else if (d.comodo && d.comodo !== 'geral') casaComodos.add(d.comodo);

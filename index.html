@@ -559,13 +559,14 @@ details.mod .mod-corpo p{margin:0 0 6px}
 mark.chunk{background:color-mix(in srgb,#1a9bb3 18%,transparent);color:inherit;border-radius:4px;padding:0 2px;box-shadow:inset 0 -2px 0 color-mix(in srgb,#1a9bb3 55%,transparent)}
 .c-novo{color:#2f6fdc}.c-aprend{color:#d9480f}.c-rev{color:#2b8a3e}
 .anki-lista{display:flex;flex-direction:column;gap:4px}
-.anki-linha{display:grid;grid-template-columns:1fr 56px 56px 60px auto;gap:8px;align-items:center;padding:8px 10px;border:1px solid var(--linha);border-radius:12px;background:var(--vidro)}
-.anki-linha.cab{border:0;background:none;padding:0 10px;font-size:.75rem;color:var(--mute);font-weight:600}
+.anki-linha{display:grid;grid-template-columns:minmax(0,1fr) 56px 56px 60px 88px;gap:8px;align-items:center;padding:8px 10px;border:1px solid var(--linha);border-radius:12px;background:var(--vidro)}
+.anki-linha.cab{border:1px solid transparent;background:none;padding:0 10px;font-size:.75rem;color:var(--mute);font-weight:600}
 .anki-linha .num{font-weight:700;text-align:center}.anki-linha.cab span{text-align:center}.anki-linha.cab span:first-child{text-align:left}
 .anki-linha button.link{all:unset;cursor:pointer;display:flex;flex-direction:column;min-width:0}
 .anki-linha button.link:focus-visible{outline:2px solid var(--acento);border-radius:6px}
 .anki-linha button.link small{padding:0;font-size:.78rem}
-@media (max-width:640px){.anki-linha{grid-template-columns:1fr 34px 34px 34px;}.anki-linha>.btn{grid-column:1/-1}.anki-linha.cab span:last-child{display:none}}
+.anki-linha>.btn{width:100%;justify-content:center}
+@media (max-width:640px){.anki-linha{grid-template-columns:minmax(0,1fr) 34px 34px 34px;}.anki-linha>.btn{grid-column:1/-1}.anki-linha.cab span:last-child{display:none}}
 body.anki-aberto{overflow:hidden}
 .anki-tela{position:fixed;inset:0;z-index:60;background:var(--bg);display:flex;flex-direction:column;padding:max(12px,env(safe-area-inset-top)) 16px max(12px,env(safe-area-inset-bottom))}
 .anki-tela[hidden]{display:none}
