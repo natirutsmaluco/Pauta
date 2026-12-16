@@ -121,9 +121,34 @@
     try {
       tocador.pause();
       if (caminho) { tocador.src = await urlAudio(caminho); tocador.playbackRate = lento ? 0.75 : 1; await tocador.play(); return; }
-      if (texto && window.speechSynthesis) { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(texto.replace(/\*/g, '')); u.lang = 'en-US'; u.rate = lento ? 0.75 : 0.95; speechSynthesis.speak(u); }
+      if (texto && window.speechSynthesis) falarIngles(texto.replace(/\*/g, ''), lento);
     } catch (e) { P.toast(e.message || 'Não deu para tocar o áudio.', 'erro'); }
   }
+  // Voz do navegador em inglês: escolhe uma voz inglesa de verdade. Só definir u.lang não basta:
+  // no Android/Chrome e em alguns sistemas a voz padrão (português) lê o texto mesmo assim.
+  let vozesEn = null;
+  const achaVoz = () => {
+    const vs = (speechSynthesis.getVoices() || []).filter(v => /^en([-_]|$)/i.test(v.lang));
+    if (!vs.length) return null;
+    const nota = v => (/^en[-_]US/i.test(v.lang) ? 4 : /^en[-_]GB/i.test(v.lang) ? 3 : 1) + (/google|natural|neural|enhanced|premium/i.test(v.name) ? 2 : 0) + (v.localService ? 0.5 : 0);
+    return vs.sort((a, b) => nota(b) - nota(a))[0];
+  };
+  function falarIngles(texto, lento) {
+    const dizer = () => {
+      const v = vozesEn || (vozesEn = achaVoz());
+      if (!v && !speechSynthesis._avisou) { speechSynthesis._avisou = true; P.toast('Este aparelho não tem voz em inglês instalada. Instale uma nas configurações de voz do sistema (texto para fala) ou importe o áudio do curso.', 'erro'); }
+      speechSynthesis.cancel();
+      const u = new SpeechSynthesisUtterance(texto);
+      if (v) { u.voice = v; u.lang = v.lang; } else u.lang = 'en-US';
+      u.rate = lento ? 0.75 : 0.95; speechSynthesis.speak(u);
+    };
+    if (speechSynthesis.getVoices().length) dizer();
+    else { // as vozes carregam depois da primeira chamada
+      let ok = false; const go = () => { if (ok) return; ok = true; vozesEn = null; dizer(); };
+      speechSynthesis.addEventListener('voiceschanged', go, { once: true }); setTimeout(go, 800);
+    }
+  }
+  if (window.speechSynthesis) speechSynthesis.addEventListener('voiceschanged', () => { vozesEn = null; });
 
   // trechos destacados (no PDF do Mairo, em azul): guardados como lista e marcados com *asteriscos* nos editores
   function realce(texto, trechos) {
@@ -887,6 +912,7 @@
     });
   }
 
+  P.falarIngles = falarIngles;
   P.importarLoteTexto = t => importarLote(null, t);
   P.editarCartaoQualquer = (c, depois) => editarQualquer(c, depois);
   P.novoCartaoDireito = pre => editarCartaoTexto(null, null, null, pre);
