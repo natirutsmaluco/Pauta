@@ -196,7 +196,7 @@
       </div>
       <span class="status ${e.ok ? 's-ok' : e.neutro ? 's-livre' : e.pct > 0 ? 's-and' : 's-fazer'}">${e.ok ? 'Feito' : e.neutro ? 'Livre' : e.pct > 0 ? 'Andamento' : 'A fazer'}</span>
       <span class="xpm">${e.ok ? '✓ ' : '+'}${meta.periodo === 'dia' ? 20 : meta.periodo === 'mes' ? 150 : (d.marcos && d.marcos.length ? 300 : 1000)} XP${meta.periodo === 'ano' && d.marcos && d.marcos.length ? '/etapa' : ''}</span>
-      ${ac && !e.ok ? `<button type="button" class="btn pequeno" data-acao="${ac[1]}" data-id="${meta.id}">${ac[0]}</button>` : ''}
+      <span class="meta-acao">${ac && !e.ok ? `<button type="button" class="btn pequeno" data-acao="${ac[1]}" data-id="${meta.id}">${ac[0]}</button>` : ''}</span>
     </div>${marcos}`;
   }
 

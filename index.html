@@ -232,6 +232,11 @@ html[data-tema="escuro"] .barra{background:var(--linha)}
 html[data-tema="escuro"] .meta-linha .xpm{color:var(--xp)}
 .meta-linha.cumprida .xpm{color:var(--verde)}
 .meta-linha .btn{flex:none}
+/* colunas fixas: status, XP e ação ficam alinhados em todas as linhas, com ou sem botão */
+.meta-linha .status{width:104px;min-width:104px;padding-left:6px;padding-right:6px}
+.meta-linha .xpm{width:72px;min-width:72px}
+.meta-linha .meta-acao{flex:none;width:128px;display:flex;justify-content:flex-end}
+.meta-linha .meta-acao .btn{width:100%;justify-content:center;white-space:nowrap}
 .marcos{display:flex;flex-direction:column;gap:4px;margin:4px 0 8px 56px}
 .marcos label{display:flex;gap:8px;align-items:flex-start;font-size:.87rem;cursor:pointer}
 .marcos input{margin-top:3px;accent-color:var(--verde)}
@@ -525,6 +530,10 @@ details.menu .pop a:hover,details.menu .pop button:hover{background:var(--hover)
   .perfeito-dir{width:100%;justify-content:space-between}
   .status{min-width:0;padding:5px 8px;font-size:.72rem}
   .meta-linha .xpm{display:none}
+  .meta-linha .status{display:none}
+  .meta-linha .meta-acao{width:112px}
+  .meta-linha .meta-acao .btn{width:100%;padding-left:6px;padding-right:6px;font-size:.78rem}
+  .meta-linha .meta-acao:empty{display:none}
   .marcos{margin-left:46px}
 }
 /* 2.2 · hobbies (estrelas, sim/talvez/não) e pós em Processo Civil */
@@ -764,6 +773,10 @@ h3.sub{font-size:.88rem;color:var(--mute);margin:0 0 8px}
 .casa-item.feito .titulo{text-decoration:line-through;color:var(--mute)}
 .pilula.carol{background:var(--linha,#e6e9ef);color:var(--mute)}
 .casa-item .casa-carol{padding:2px 8px;font-size:.75rem;flex-shrink:0}
+/* colunas fixas: ações à direita e XP alinham em todas as linhas, feitas ou pendentes */
+.casa-item .casa-acoes{flex:none;width:136px;display:flex;gap:6px;justify-content:flex-end}
+.casa-item .pilula.xp,.casa-item .pilula.carol{flex:none;min-width:84px;text-align:center;justify-content:center}
+@media (max-width:640px){.casa-item .casa-acoes{width:auto}.casa-item .casa-acoes:empty{display:none}.casa-item .pilula.xp,.casa-item .pilula.carol{min-width:0}}
 .atrasado{color:#c92a2a;font-weight:600}
 .planta{width:100%;height:auto;display:block}
 .planta-laje{fill:var(--vidrob);stroke:var(--linha)}
