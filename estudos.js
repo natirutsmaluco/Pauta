@@ -7,7 +7,7 @@
   const { S, D, esc, $, IC } = P;
 
   const TRILHAS = {
-    ingles: { nome: 'Inglês · Mairo Vergara', curto: 'Inglês', cor: '#6161FF' },
+    ingles: { nome: 'Inglês', curto: 'Inglês', cor: '#6161FF' },
     direito: { nome: 'Pós Legale · Advocacia Trabalhista', curto: 'Pós Legale', cor: '#579BFC' },
     leitura: { nome: 'Leitura', curto: 'Leitura', cor: '#FDAB3D' },
     mestrado: { nome: 'Mestrado e TCC', curto: 'Mestrado e TCC', cor: '#E2445C' },

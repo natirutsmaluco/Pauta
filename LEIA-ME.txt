@@ -2,6 +2,11 @@ PAUTA (v2.5)
 Metas, tarefas, estudos, treinos, alimentação, carreira, bibliografia e edital
 do mestrado. Os dados ficam on-line, então o celular e o computador veem a mesma coisa.
 
+NOVO NA 2.22
+- Estudos: a matéria agora aparece só como "Inglês" (antes: "Inglês · Mairo Vergara") no
+  tempo de estudo, no plano e no pomodoro. O tempo continua somado em um único Inglês,
+  qualquer que seja o método (Mairo, Duolingo, Dr. Hayes ou cartões).
+
 NOVO NA 2.21
 - Alinhamento das colunas: metas do dia (status, XP e botão de ação ficam nas mesmas
   posições em todas as linhas, com ou sem botão) e Casa (ações Carol / Hoje não e a
