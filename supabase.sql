@@ -200,3 +200,5 @@ alter table public.push_inscricoes add constraint push_endpoint_permitido check 
   and length(endpoint) <= 1000);
 -- Limite de 50 MB por arquivo no bucket.
 update storage.buckets set file_size_limit = 52428800 where id = 'arquivos';
+-- Uma obra ou nota só entra uma vez na revisão espaçada, mesmo com duas telas abertas.
+create unique index if not exists rev_leitura_unico on public.itens (user_id, (dados->>'ref'), (dados->>'ref_id')) where tipo = 'rev-leitura';

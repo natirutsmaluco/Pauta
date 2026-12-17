@@ -6,7 +6,7 @@
   const { D, esc } = U;
   const $ = (s, r = document) => r.querySelector(s);
   const $$ = (s, r = document) => [...r.querySelectorAll(s)];
-  const VERSAO = '2.26';
+  const VERSAO = '2.27';
 
   const STATUS = ['A fazer', 'Em andamento', 'Feito', 'Adiado'];
   const STATUS_BIB = ['A ler', 'Lendo', 'Lido', 'Fichado'];
@@ -172,7 +172,18 @@
         S.db.listar('areas'), S.db.listar('tarefas'), S.db.listar('eventos'),
         S.db.listar('bibliografia'), S.db.listar('editais'), S.db.lerPrefs(),
         S.db.listar('metas'), S.db.listar('itens'), S.db.listar('registros', { desde })]);
-      Object.assign(S, { areas, tarefas, eventos, bibliografia, editais, prefs, metas, itens, registros, carregadoEm: Date.now() });
+      // defesa: um registro com "dados" vazio, texto ou lista (edição manual, importação antiga) não pode derrubar as telas
+      const objeto = x => x && typeof x === 'object' && !Array.isArray(x);
+      const CHAVES_LISTA = ['marcos', 'datas', 'avaliacoes', 'hist', 'tags', 'cartoes', 'etapas', 'itens'];
+      const sane = lista => (lista || []).filter(objeto).map(r => {
+        if (!objeto(r.dados)) return { ...r, dados: {} };
+        for (const k of CHAVES_LISTA) if (k in r.dados && !Array.isArray(r.dados[k])) r.dados[k] = [];
+        if ('normas' in r.dados && !objeto(r.dados.normas)) r.dados.normas = {};
+        return r;
+      });
+      Object.assign(S, { areas: (areas || []).filter(objeto), tarefas: (tarefas || []).filter(objeto), eventos: (eventos || []).filter(objeto),
+        bibliografia: (bibliografia || []).filter(objeto), editais, prefs: objeto(prefs) ? prefs : {}, metas: (metas || []).filter(objeto),
+        itens: sane(itens), registros: sane(registros), carregadoEm: Date.now() });
       P.versao++;
       (P.ganchos.aposCarregar || []).forEach(f => { try { f(); } catch (e) { console.warn(e); } });
       sinc('ok');
@@ -182,6 +193,16 @@
       toast(e.message, 'erro');
       return false;
     }
+  }
+
+  // ao sair: nada da conta fica no aparelho (cópia offline, fila, tokens do Google/OneNote, áudios em cache)
+  async function limparAparelho() {
+    try {
+      for (const k of Object.keys(localStorage)) if (k.startsWith('pauta.') && k !== 'pauta.config' && k !== 'pauta.aparencia') localStorage.removeItem(k);
+      sessionStorage.clear();
+    } catch {}
+    try { if (window.indexedDB) await new Promise(ok => { const r = indexedDB.deleteDatabase('pauta-offline'); r.onsuccess = r.onerror = r.onblocked = () => ok(); setTimeout(ok, 1500); }); } catch {}
+    try { if (window.caches) for (const c of ['pauta-audio', 'pauta-compartilhado']) await caches.delete(c); } catch {}
   }
 
   async function gravar(tabela, dados, id) {
@@ -983,7 +1004,9 @@
     });
     return out;
   }
-  const csv = linhas => '﻿' + linhas.map(l => l.map(c => { const s = String(c ?? ''); return /[;"\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; }).join(';')).join('\r\n');
+  // células que começam com = + - @ viram fórmula no Excel/Planilhas (injeção de CSV): ganham um apóstrofo na frente
+  const seguraCsv = s => /^[=+\-@\t\r]/.test(s) && !/^[+-]?\d+([.,]\d+)?$/.test(s) ? "'" + s : s;
+  const csv = linhas => '﻿' + linhas.map(l => l.map(c => { const s = seguraCsv(String(c ?? '')); return /[;"\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; }).join(';')).join('\r\n');
   const br = s => s ? s.slice(0, 10).split('-').reverse().join('/') : '';
 
   async function restaurar(arquivo) {
@@ -1303,7 +1326,17 @@
       case 'novo-edital': return editarEdital(null);
       case 'editar-edital': return editarEdital(S.editais.find(x => x.id === d.id));
       case 'ics-edital': { const ed = S.editais.find(x => x.id === d.id); baixar('edital.ics', U.ics(itensAgenda(d.id), ed.titulo), 'text/calendar'); return; }
-      case 'sair': if (await confirmar('Sair desta conta neste aparelho?', 'Sair')) { await S.db.sair(); location.reload(); } return;
+      case 'sair': {
+        const pend = window.PautaFila ? window.PautaFila() : 0;
+        const msg = 'Sair desta conta neste aparelho? A cópia local dos seus dados será apagada daqui.' + (pend ? ` Atenção: ${pend} alteração(ões) feitas sem internet ainda não foram enviadas e serão perdidas.` : '');
+        if (await confirmar(msg, 'Sair')) {
+          const nuvem = S.db.modo === 'nuvem';
+          try { await S.db.sair(); } catch {}
+          if (nuvem) await limparAparelho();
+          location.reload();
+        }
+        return;
+      }
       case 'recarregar': if (await carregar()) { render(); toast('Sincronizado.'); } return;
       case 'apagar-demo': if (await confirmar('Apagar todos os dados da demonstração deste aparelho?', 'Apagar')) { S.db.apagarTudo(); location.reload(); } return;
       case 'ativar-notif': { const r = await Notification.requestPermission(); render(); if (r === 'granted') avisar('Pauta', 'Notificações ativadas.'); return; }

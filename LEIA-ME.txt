@@ -2,6 +2,19 @@ PAUTA (v2.5)
 Metas, tarefas, estudos, treinos, alimentação, carreira, bibliografia e edital
 do mestrado. Os dados ficam on-line, então o celular e o computador veem a mesma coisa.
 
+NOVO NA 2.27 (segunda rodada de testes de robustez)
+- Sair da conta agora apaga do aparelho a cópia offline dos dados, a fila de alterações, os
+  acessos ao Google/OneNote e os áudios em cache. Se houver alterações feitas sem internet que
+  ainda não subiram, o aviso de saída conta quantas são.
+- Exportar para planilha (CSV): células que começam com = + - @ ganham um apóstrofo, para uma
+  fórmula escondida num título não rodar ao abrir no Excel/Planilhas.
+- Calendário (.ics): quebras de linha soltas e identificadores estranhos não quebram mais o arquivo.
+- Revisão de leitura: abrir o app em dois aparelhos ao mesmo tempo não duplica mais a mesma obra
+  (há também uma trava no banco).
+- Dados malformados (campo vazio, lista no lugar de texto) não derrubam mais as telas.
+- Testado: 8 fusos/horários (virada de dia, de ano, 29/02), preenchimento hostil de todos os
+  formulários, 1.000+ tarefas e 1.500+ registros (telas abrem em menos de 0,3 s).
+
 NOVO NA 2.26 (segurança, depois de um teste de invasão)
 - Links: só abrem endereços http(s), mailto, tel e onenote:. Um link "javascript:" digitado,
   importado ou vindo de um evento do Google Agenda deixa de funcionar.

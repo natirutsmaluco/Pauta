@@ -46,6 +46,12 @@
         const prox = D.iso(D.soma(D.data(o.fichado_em), INTERVALOS[0] + 2)); // 3 dias depois de fichar
         await P.salvarItem('rev-leitura', { ref: 'obra', ref_id: o.id, titulo: tituloObra(o), etapa: 0, prox: prox < hoje() ? hoje() : prox, hist: [], auto: true });
       }
+      // duas telas abertas ao mesmo tempo (celular e computador) podem inscrever a mesma obra duas vezes: fica a mais antiga
+      const vistos = new Map();
+      for (const r of revs().slice().sort((a, b) => (a.criado_em || '').localeCompare(b.criado_em || ''))) {
+        const k = r.dados.ref + ':' + r.dados.ref_id;
+        if (vistos.has(k)) await P.apagar('itens', r.id); else vistos.set(k, r.id);
+      }
       for (const r of revs()) if (!dadosDe(r)) await P.apagar('itens', r.id);
     } catch (e) { console.warn(e); } finally { ocupado = false; }
   });

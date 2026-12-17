@@ -41,7 +41,7 @@
 
   // ---------------- agenda: .ics, Google, Outlook ----------------
   const TZ = 'America/Sao_Paulo';
-  const icsTexto = s => String(s || '').replace(/\\/g, '\\\\').replace(/;/g, '\\;').replace(/,/g, '\\,').replace(/\r?\n/g, '\\n');
+  const icsTexto = s => String(s || '').replace(/\\/g, '\\\\').replace(/;/g, '\\;').replace(/,/g, '\\,').replace(/\r\n|\r|\n/g, '\\n');
   const icsData = d => `${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}`;
   const icsDataHora = d => `${icsData(d)}T${pad(d.getHours())}${pad(d.getMinutes())}00`;
   const icsUTC = d => `${d.getUTCFullYear()}${pad(d.getUTCMonth() + 1)}${pad(d.getUTCDate())}T${pad(d.getUTCHours())}${pad(d.getUTCMinutes())}00Z`;
@@ -62,7 +62,7 @@
       'BEGIN:VTIMEZONE', `TZID:${TZ}`, 'BEGIN:STANDARD', 'DTSTART:19700101T000000', 'TZOFFSETFROM:-0300', 'TZOFFSETTO:-0300', 'TZNAME:-03', 'END:STANDARD', 'END:VTIMEZONE'];
     const agora = icsUTC(new Date());
     for (const it of itens) {
-      L.push('BEGIN:VEVENT', `UID:${it.uid}@pauta`, `DTSTAMP:${agora}`, `SUMMARY:${icsTexto(it.titulo)}`);
+      L.push('BEGIN:VEVENT', `UID:${String(it.uid).replace(/[^A-Za-z0-9_.-]/g, '')}@pauta`, `DTSTAMP:${agora}`, `SUMMARY:${icsTexto(it.titulo)}`);
       if (it.diaInteiro) {
         L.push(`DTSTART;VALUE=DATE:${icsData(it.inicio)}`, `DTEND;VALUE=DATE:${icsData(D.soma(it.fim || it.inicio, 1))}`);
       } else {
