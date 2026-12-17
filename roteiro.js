@@ -54,7 +54,7 @@
       const pl = (P.planoEstudos ? P.planoEstudos() : {})[dow] || [];
       pl.forEach((b, k) => {
         const feito = iso === hoje && P.minutosEstudo ? P.minutosEstudo(b.trilha, iso, iso) : 0;
-        let m = modo === 'cheio' ? Math.ceil(b.min / 2) : b.min; m -= feito;
+        let m = modo === 'cheio' ? Math.ceil(b.min / 2) : b.min + (iso === hoje && modo === 'normal' && P.reposicaoEstudo && !pl.slice(0, k).some(x => x.trilha === b.trilha) ? P.reposicaoEstudo(b.trilha) : 0); m -= feito;
         if (m >= 10) flex.push({ id: `est:${b.trilha}:${k}`, tipo: 'estudo', titulo: ((P.TRILHAS || {})[b.trilha] || { nome: b.trilha }).nome, dur: dur[`est:${b.trilha}:${k}`] || m, trilha: b.trilha, sub: P.tituloFocoTrilha ? P.tituloFocoTrilha(b.trilha) : '' });
       });
       // treino

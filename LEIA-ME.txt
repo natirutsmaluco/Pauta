@@ -2,6 +2,21 @@ PAUTA (v2.5)
 Metas, tarefas, estudos, treinos, alimentação, carreira, bibliografia e edital
 do mestrado. Os dados ficam on-line, então o celular e o computador veem a mesma coisa.
 
+NOVO NA 2.24
+- Plano adaptativo (Estudos): o que ficou para trás na semana é diluído nos dias que restam, como
+  sugestão no bloco ("+15 min de reposição"), até 20 min a mais por dia (ajustável em Ajustes).
+  A meta do dia não muda (o bloco conta como feito com o tempo base), o Roteiro reserva o tempo
+  a mais e o que sobra no domingo não vira dívida. Em Estudos > Plano há o cartão "Atraso da semana".
+- Revisão de leitura (Estudos > Revisão de leitura): fichamentos e notas voltam para você em
+  intervalos crescentes (1, 3, 7, 16, 35, 75 e 150 dias). Obras marcadas como Fichado entram
+  sozinhas (as dos últimos 60 dias); notas entram pelo botão "Revisar" dentro delas; qualquer
+  obra lida ou nota entra pelo botão Incluir. Respostas: Lembrei, Mais ou menos, Esqueci. As
+  revisões do dia aparecem em Hoje.
+- Metas de leitura (Estudos > Metas de leitura): escolha uma obra da Bibliografia e uma data e o
+  Pauta calcula as páginas por dia (todos os dias, seg a sáb ou seg a sex), mostra se você está à
+  frente ou atrás do ritmo e põe a meta do dia em Hoje. Conta com o registro de páginas de
+  Estudos, que atualiza a página atual da obra.
+
 NOVO NA 2.23
 - Chamadas (Estudos > Chamadas, ou aba "Chamadas" dentro da Escrita acadêmica): cadastre editais
   de revistas, dossiês, capítulos, congressos e seleções, com título, veículo, tipo, prazo, link,

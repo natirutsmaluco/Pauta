@@ -449,20 +449,43 @@
   P.livroNoturno = () => livrosLit().find(x => x.dados.status === 'Lendo') || null;
   P.vistas.estudos = vEstudos;
 
+  // ------------------------------------------------------------------
+  // plano adaptativo (2.24): o que ficou para trás na semana é diluído nos dias que restam.
+  // É uma sugestão: não muda a meta do dia (o bloco conta como feito com o tempo base) e o que
+  // sobra no domingo não vira dívida na semana seguinte.
+  // ------------------------------------------------------------------
+  const adaptCfg = () => ({ ligado: true, maxDia: 20, ...(est().adaptivo || {}) });
+  P.atrasoSemana = trilha => {
+    const hoje = D.hoje(), ini = segunda(new Date()), isoIni = D.iso(ini); let plan = 0; const restam = [];
+    for (let i = 0; i < 7; i++) {
+      const dia = D.soma(ini, i), iso = D.iso(dia), m = (plano()[dia.getDay()] || []).filter(b => b.trilha === trilha).reduce((x, b) => x + b.min, 0);
+      if (iso < hoje) plan += m; else if (m) restam.push(iso);
+    }
+    const ontem = D.iso(D.soma(new Date(), -1)), feito = hoje > isoIni ? P.minutosEstudo(trilha, isoIni, ontem) : 0;
+    return { atraso: Math.max(0, plan - feito), restam };
+  };
+  P.reposicaoEstudo = trilha => {
+    const c = adaptCfg(); if (!c.ligado) return 0;
+    const { atraso, restam } = P.atrasoSemana(trilha);
+    if (!atraso || !restam.includes(D.hoje())) return 0;
+    return Math.min(Number(c.maxDia) || 20, Math.ceil(atraso / restam.length / 5) * 5);
+  };
+
   function blocosDeHoje() {
     const hoje = D.hoje(), blocos = plano()[new Date().getDay()] || [];
     const usado = {};
     return blocos.map(bl => {
       const total = P.minutosEstudo(bl.trilha, hoje, hoje), ja = usado[bl.trilha] || 0;
       const feito = Math.max(0, Math.min(bl.min, total - ja)); usado[bl.trilha] = ja + bl.min;
-      return { ...bl, feito };
+      const extra = usado[bl.trilha] === bl.min ? P.reposicaoEstudo(bl.trilha) : 0; // só no primeiro bloco da trilha
+      return { ...bl, feito, extra, total: bl.min + extra, totalFeito: Math.max(0, Math.min(bl.min + extra, total - ja)) };
     });
   }
   function linhaBloco(bl) {
     const tr = TRILHAS[bl.trilha] || TRILHAS.outro, ok = bl.feito >= bl.min;
-    const blocos = bl.min <= 30 ? 1 : Math.round(bl.min / 25), dur = bl.min <= 30 ? bl.min : 25;
+    const alvo = bl.min + (ok ? 0 : bl.extra || 0), blocos = alvo <= 30 ? 1 : Math.round(alvo / 25), dur = alvo <= 30 ? alvo : 25;
     return `<div class="bloco"><span class="anel">${ok ? '<span class="ok"></span>' : `<svg width="34" height="34" viewBox="0 0 34 34"><circle cx="17" cy="17" r="14" fill="none" stroke="var(--linha)" stroke-width="4"/><circle cx="17" cy="17" r="14" fill="none" stroke="${tr.cor}" stroke-width="4" stroke-linecap="round" stroke-dasharray="87.96" stroke-dashoffset="${(87.96 * (1 - bl.feito / bl.min)).toFixed(2)}"/></svg>`}</span>
-      <div class="corpo" style="flex:1"><div class="titulo">${esc(tr.nome)}</div><div class="meta">${bl.feito} de ${bl.min} min${bl.trilha === 'ingles' ? ' · ' + esc(ETAPAS[(ingles().etapa || 1) - 1].nome) : ''}${tituloFoco(bl.trilha) ? ' · ' + esc(tituloFoco(bl.trilha)) : ''}</div></div>
+      <div class="corpo" style="flex:1"><div class="titulo">${esc(tr.nome)}</div><div class="meta">${bl.feito} de ${bl.min} min${bl.extra && !ok ? ` <span class="pilula aviso" title="Horas atrasadas da semana, diluídas nos dias que restam">+${bl.extra} min de reposição</span>` : ''}${bl.trilha === 'ingles' ? ' · ' + esc(ETAPAS[(ingles().etapa || 1) - 1].nome) : ''}${tituloFoco(bl.trilha) ? ' · ' + esc(tituloFoco(bl.trilha)) : ''}</div></div>
       ${ok ? '' : `<button class="btn pequeno primario" data-acao="foco-bloco" data-trilha="${bl.trilha}" data-bloco="${dur}" data-blocos="${blocos}">${IC.foco} ${blocos > 1 ? blocos + '×' + dur : dur} min</button>`}</div>`;
   }
   function tituloFoco(trilha) { const e = espDaTrilha(trilha); return e ? e.tituloFoco() : ''; }
@@ -628,11 +651,19 @@
     </div>`;
   }
 
+  function cartaoAtraso() {
+    const c = adaptCfg(), linhas = Object.keys(TRILHAS).map(t => ({ t, ...P.atrasoSemana(t), extra: P.reposicaoEstudo(t) })).filter(x => x.atraso > 0);
+    return `<section class="cartao" style="margin-bottom:16px"><h2>Atraso da semana <span class="dir"><span class="pilula ${c.ligado ? 'ok' : ''}">${c.ligado ? 'Reposição ligada' : 'Reposição desligada'}</span></span></h2>
+      ${linhas.length ? `<div class="lista">${linhas.map(x => `<div class="item"><span class="ponto" style="--c:${TRILHAS[x.t].cor}"></span><div class="corpo"><div class="titulo">${esc(TRILHAS[x.t].curto)}</div><div class="meta">${fmtMin(x.atraso)} atrasados${x.restam.length ? ` · ${x.restam.length} dia(s) com bloco até domingo${x.extra ? ` · hoje +${x.extra} min` : ''}` : ' · sem dias restantes na semana'}</div></div></div>`).join('')}</div>`
+        : '<p class="vazio">Você está em dia com o plano desta semana.</p>'}
+      <p class="vazio" style="font-size:.85rem;padding-bottom:0">O que fica para trás é diluído nos dias que restam da semana (até ${c.maxDia} min a mais por dia) e aparece como sugestão no bloco, sem mudar a meta do dia. O que sobra no domingo não vira dívida. Ajuste em Ajustes.</p></section>`;
+  }
   function abaPlano() {
     const pl = plano(), c = focoCfg();
     return `<section class="cartao" style="margin-bottom:16px"><h2>Plano semanal <span class="dir"><button class="btn pequeno primario" data-acao="plano-editar">Editar plano</button></span></h2>
       <div class="colunas" style="grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px">${[1, 2, 3, 4, 5, 6, 0].map(dw => { const bl = pl[dw] || []; const tot = bl.reduce((a, x) => a + x.min, 0);
         return `<div class="kpi"><b style="font-size:1rem">${DIAS[dw]}</b><span>${fmtMin(tot)}</span>${bl.map(x => `<div style="display:flex;gap:6px;align-items:center;margin-top:6px;font-size:.85rem"><span class="ponto" style="--c:${(TRILHAS[x.trilha] || TRILHAS.outro).cor}"></span>${esc((TRILHAS[x.trilha] || TRILHAS.outro).curto)} · ${x.min}</div>`).join('')}</div>`; }).join('')}</div></section>
+      ${cartaoAtraso()}
       <section class="cartao"><h2>Pomodoro</h2><p class="vazio" style="padding:0">Foco de ${c.foco} min, pausa de ${c.curta} min e pausa longa de ${c.longa} min a cada ${c.ciclos} blocos. Ajuste em Ajustes.</p></section>`;
   }
 
@@ -654,6 +685,16 @@
     return { id: 'estudos', titulo: 'Estudos', ic: IC.estudos, cor: '#6161FF', ordem: 20, extra: `<span class="vazio" style="padding:0;font-size:.82rem">${fmtMin(min)}${plan ? ' de ' + fmtMin(plan) : ''}</span>`,
       itens, vazio: 'Nada planejado para hoje.' };
   });
+
+  P.ganchos.ajustes.push(() => {
+    const a = adaptCfg();
+    return `<section class="cartao"><h2>Plano adaptativo</h2><div class="lado">
+      <label class="campo"><span>Reposição das horas atrasadas</span><select data-pref="adapt-ligado"><option value="1"${a.ligado ? ' selected' : ''}>Ligada</option><option value="0"${a.ligado ? '' : ' selected'}>Desligada</option></select></label>
+      <label class="campo"><span>Máximo a mais por dia (min)</span><input type="number" min="5" max="90" step="5" data-pref="adapt-max" value="${a.maxDia}"></label></div>
+      <p class="vazio" style="font-size:.85rem">Quando você fica abaixo do plano, o Pauta sugere um pouco a mais nos dias seguintes da mesma semana.</p></section>`;
+  });
+  P.prefsCampo['adapt-ligado'] = async el => { await gravarEst({ adaptivo: { ...adaptCfg(), ligado: el.value === '1' } }); P.toast(el.value === '1' ? 'Reposição ligada.' : 'Reposição desligada.'); P.render(); };
+  P.prefsCampo['adapt-max'] = async el => { await gravarEst({ adaptivo: { ...adaptCfg(), maxDia: Math.min(90, Math.max(5, Number(el.value) || 20)) } }); P.toast('Limite ajustado.'); };
 
   P.ganchos.ajustes.push(() => {
     const c = focoCfg();
