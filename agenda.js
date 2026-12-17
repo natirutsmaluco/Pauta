@@ -193,7 +193,7 @@
       <p><b>${esc(P.capital(D.longa(D.data(e.inicio))))}</b>${e.dia_inteiro ? ' · dia inteiro' : ` · ${e.inicio.slice(11, 16)}${e.fim ? '–' + e.fim.slice(11, 16) : ''}`}</p>
       ${e.local ? `<p>📍 ${esc(e.local)}</p>` : ''}${e.notas ? `<p style="white-space:pre-wrap;max-height:200px;overflow:auto">${esc(e.notas.replace(/<[^>]+>/g, ' '))}</p>` : ''}
       <p class="vazio" style="font-size:.82rem;padding:0">Eventos do Google aparecem aqui só para leitura. Para mudar, edite no Google Agenda.</p>`,
-      rodape: `<button class="btn" type="button" data-fechar>Fechar</button>${e.link ? `<a class="btn primario" href="${esc(e.link)}" target="_blank" rel="noopener">Abrir no Google Agenda</a>` : ''}` });
+      rodape: `<button class="btn" type="button" data-fechar>Fechar</button>${e.link ? `<a class="btn primario" href="${esc(window.U.urlSegura(e.link))}" target="_blank" rel="noopener">Abrir no Google Agenda</a>` : ''}` });
   };
   P.ganchos.ajustes.push(() => {
     const c = cfg(), ags = ler(K_AGS, []), t = token();

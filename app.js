@@ -6,7 +6,7 @@
   const { D, esc } = U;
   const $ = (s, r = document) => r.querySelector(s);
   const $$ = (s, r = document) => [...r.querySelectorAll(s)];
-  const VERSAO = '2.25';
+  const VERSAO = '2.26';
 
   const STATUS = ['A fazer', 'Em andamento', 'Feito', 'Adiado'];
   const STATUS_BIB = ['A ler', 'Lendo', 'Lido', 'Fichado'];
@@ -495,8 +495,8 @@
         <div class="meta"><span class="pilula ${st}">${esc(o.status)}</span> ${esc(TIPOS_BIB[o.tipo] || o.tipo)} · ${esc(a.nome)}${o.tags ? ' · ' + esc(o.tags) : ''}</div>
         <div class="acoes">
           ${o.arquivo_path ? `<button class="btn pequeno" type="button" data-acao="abrir-arquivo" data-tabela="bibliografia" data-id="${o.id}">${IC.arquivo} ${esc((o.arquivo_nome || 'Arquivo').slice(0, 28))}</button>` : ''}
-          ${o.onenote_url || o.onenote_web_url ? `<a class="btn pequeno" href="${esc(o.onenote_url || o.onenote_web_url)}" target="_blank" rel="noopener">${IC.nota} Fichamento</a>
-              ${o.onenote_web_url && o.onenote_url && o.onenote_web_url !== o.onenote_url ? `<a class="btn pequeno" href="${esc(o.onenote_web_url)}" target="_blank" rel="noopener">na web</a>` : ''}`
+          ${o.onenote_url || o.onenote_web_url ? `<a class="btn pequeno" href="${esc(U.urlSegura(o.onenote_url || o.onenote_web_url))}" target="_blank" rel="noopener">${IC.nota} Fichamento</a>
+              ${o.onenote_web_url && o.onenote_url && o.onenote_web_url !== o.onenote_url ? `<a class="btn pequeno" href="${esc(U.urlSegura(o.onenote_web_url))}" target="_blank" rel="noopener">na web</a>` : ''}`
             : (OneNote.configurado() ? `<button class="btn pequeno" type="button" data-acao="criar-fichamento" data-id="${o.id}">${IC.nota} Criar fichamento no OneNote</button>` : '')}
         </div></div></article>`;
     };
@@ -534,7 +534,7 @@
         <div style="margin-top:16px"><div class="campo"><span>Datas</span></div>
           ${datas.length ? `<div class="lista">${datas.map(d => `<div class="item" style="cursor:default"><span class="marcador" style="--c:${d.data < hoje ? 'var(--linha)' : 'var(--destaque)'}"></span>
             <div class="corpo"><div class="titulo">${esc(d.rotulo)}</div><div class="meta">${d.data ? D.fmt(D.data(d.data), { day: '2-digit', month: '2-digit', year: 'numeric' }) + (Math.abs(D.diasEntre(hoje, d.data)) <= 30 ? ' · ' + D.relativo(d.data) : '') : 'sem data'}${d.estimada ? ' · <span class="pilula aviso">estimada</span>' : ''}</div></div></div>`).join('')}</div>` : '<p class="vazio">Nenhuma data.</p>'}</div>
-        ${ed.links ? `<div style="margin-top:14px"><div class="campo"><span>Links</span></div>${ed.links.split(/\s*\n\s*/).filter(Boolean).map(l => `<div style="overflow-wrap:anywhere"><a href="${esc(l)}" target="_blank" rel="noopener">${esc(l.replace(/^https?:\/\//, ''))}</a></div>`).join('')}</div>` : ''}
+        ${ed.links ? `<div style="margin-top:14px"><div class="campo"><span>Links</span></div>${ed.links.split(/\s*\n\s*/).filter(Boolean).map(l => `<div style="overflow-wrap:anywhere"><a href="${esc(U.urlSegura(l))}" target="_blank" rel="noopener">${esc(l.replace(/^https?:\/\//, ''))}</a></div>`).join('')}</div>` : ''}
         ${ed.arquivo_path ? `<div style="margin-top:14px"><button class="btn pequeno" data-acao="abrir-arquivo" data-tabela="editais" data-id="${ed.id}">${IC.arquivo} ${esc(ed.arquivo_nome || 'PDF do edital')}</button></div>` : ''}
         ${ed.notas ? `<div class="aviso-box" style="margin-top:14px;white-space:pre-line">${esc(ed.notas)}</div>` : ''}
       </section>`;
@@ -646,7 +646,7 @@
           <label class="campo"><span>Entregável</span><input type="text" name="entregavel" value="${esc(t.entregavel || '')}"></label></div>
         <datalist id="dl-cron">${crons.map(c => `<option value="${esc(c)}">`).join('')}</datalist>
         <label class="campo"><span>Link (processo, documento, pasta…)</span><input type="url" name="link" value="${esc(t.link || '')}" placeholder="https://"></label>
-        ${t.link ? `<a href="${esc(t.link)}" target="_blank" rel="noopener" style="font-size:.9rem;overflow-wrap:anywhere">Abrir link</a>` : ''}
+        ${t.link ? `<a href="${esc(U.urlSegura(t.link))}" target="_blank" rel="noopener" style="font-size:.9rem;overflow-wrap:anywhere">Abrir link</a>` : ''}
         <label class="campo"><span>Notas</span><textarea name="notas" rows="4">${esc(t.notas || '')}</textarea></label>
         ${P.htmlAnexos ? P.htmlAnexos('tarefa', t.id) : ''}${P.htmlNotasLigadas ? P.htmlNotasLigadas('tarefa', t.id) : ''}`,
       rodape: `<div class="esq">${novo ? '' : '<button class="btn perigo" type="button" data-x="apagar">Excluir</button>'}${campoAgenda()}</div>
@@ -1167,6 +1167,8 @@
     dialogo({ titulo: 'Adicionar', corpo: `<div class="atalhos">${op.map((o, k) => `<button type="button" class="atalho" data-k="${k}">${o.i}${esc(o.r)}</button>`).join('')}</div>`,
       aoAbrir: f => f.querySelectorAll('[data-k]').forEach(b => b.onclick = () => { $('#dlg').close(); op[+b.dataset.k].fn(); }) });
   }
+  // só aceita nomes de tela que existem (a rota vem da barra de endereço)
+  const rotaValida = v => (Object.prototype.hasOwnProperty.call({ hoje: 1, calendario: 1, pendencias: 1, bibliografia: 1, edital: 1, ajustes: 1, ...P.vistas }, v) ? v : 'hoje');
   function render() {
     montarMapa();
     document.documentElement.dataset.modo = P.modoDoDia ? P.modoDoDia() : 'normal';
@@ -1184,7 +1186,7 @@
   }
 
   function ligarEventos() {
-    window.addEventListener('hashchange', () => { S.vista = (location.hash.slice(1) || 'hoje'); render(); $('#main').focus({ preventScroll: true }); window.scrollTo(0, 0); });
+    window.addEventListener('hashchange', () => { S.vista = rotaValida(location.hash.slice(1) || 'hoje'); render(); $('#main').focus({ preventScroll: true }); window.scrollTo(0, 0); });
     $('#nav').addEventListener('click', ev => { const b = ev.target.closest('[data-vista]'); if (b) return irItem(b.dataset.vista, b.dataset.aba); const a = ev.target.closest('[data-acao]'); if (a) acao(a.dataset.acao, a.dataset, a); });
 
     document.addEventListener('click', ev => { $$('details.secao-menu[open]').forEach(m => { if (!m.contains(ev.target)) m.open = false; }); });
@@ -1353,7 +1355,7 @@
       case 'buscar': return P.abrirBusca && P.abrirBusca();
       case 'nav-grupo': return alternarGrupo(d.grupo);
       case 'ir-item': { const m = el && el.closest('details'); if (m) m.open = false; return irItem(d.v, d.aba); }
-      default: if (P.acoes[nome]) return P.acoes[nome](d, el);
+      default: if (Object.prototype.hasOwnProperty.call(P.acoes, nome) && typeof P.acoes[nome] === 'function') return P.acoes[nome](d, el);
     }
   }
 
@@ -1366,7 +1368,7 @@
   async function abrirApp(retorno) {
     $('#login').classList.add('oculto'); $('#app').classList.remove('oculto');
     renderNav();
-    S.vista = location.hash.slice(1) || 'hoje';
+    S.vista = rotaValida(location.hash.slice(1) || 'hoje');
     if (!await carregar()) { render(); return; }
     render();
     if (!S.areas.length && await bancoVazio()) boasVindas();

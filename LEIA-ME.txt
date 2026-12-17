@@ -2,6 +2,21 @@ PAUTA (v2.5)
 Metas, tarefas, estudos, treinos, alimentação, carreira, bibliografia e edital
 do mestrado. Os dados ficam on-line, então o celular e o computador veem a mesma coisa.
 
+NOVO NA 2.26 (segurança, depois de um teste de invasão)
+- Links: só abrem endereços http(s), mailto, tel e onenote:. Um link "javascript:" digitado,
+  importado ou vindo de um evento do Google Agenda deixa de funcionar.
+- O app agora declara uma política de segurança de conteúdo (CSP): só carrega scripts do próprio
+  Pauta e do login do Google, e só conversa com o Supabase, o Google e a Microsoft. Também sai do
+  quadro se alguém tentar embuti-lo em outra página (clickjacking) e não envia o endereço de
+  origem ao abrir links.
+- Rota da barra de endereço e ações só aceitam nomes conhecidos.
+- Leitura de PDF com scripts e eval desligados.
+- Avisos: o link da notificação só pode abrir páginas do Pauta; compartilhamento vindo de outro
+  site é recusado.
+- No servidor: a função de avisos compara a senha em tempo constante, só aceita POST e só envia
+  para serviços de push conhecidos (o banco também recusa outros endereços); privilégios que o app
+  nunca usa foram retirados das tabelas; os arquivos têm limite de 50 MB.
+
 NOVO NA 2.25
 - Semestre (Estudos > Semestre): cadastre as disciplinas da pós e do mestrado (curso, semestre,
   professor) e suas avaliações (prova, trabalho, seminário, entrega, outro) com data. Cada

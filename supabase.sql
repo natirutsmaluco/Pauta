@@ -188,3 +188,15 @@ create policy "arquivos do dono - trocar" on storage.objects for update to authe
   using (bucket_id = 'arquivos' and (storage.foldername(name))[1] = auth.uid()::text);
 create policy "arquivos do dono - apagar" on storage.objects for delete to authenticated
   using (bucket_id = 'arquivos' and (storage.foldername(name))[1] = auth.uid()::text);
+
+-- ===================== Endurecimento (v2.26, pentest) =====================
+-- Privilégios que o app nunca usa (TRUNCATE ignora RLS).
+revoke truncate, trigger, references on all tables in schema public from anon, authenticated;
+alter default privileges in schema public revoke truncate, trigger, references on tables from anon, authenticated;
+-- O endpoint de push só pode apontar para serviços de push conhecidos (evita SSRF pela função enviar-avisos).
+alter table public.push_inscricoes drop constraint if exists push_endpoint_permitido;
+alter table public.push_inscricoes add constraint push_endpoint_permitido check (
+  endpoint ~ '^https://(fcm\.googleapis\.com|([a-z0-9-]+\.)*push\.services\.mozilla\.com|([a-z0-9-]+\.)*notify\.windows\.com|([a-z0-9-]+\.)*push\.apple\.com)/[^\s]*$'
+  and length(endpoint) <= 1000);
+-- Limite de 50 MB por arquivo no bucket.
+update storage.buckets set file_size_limit = 52428800 where id = 'arquivos';

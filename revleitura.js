@@ -71,7 +71,7 @@
   // telas
   // ------------------------------------------------------------------
   const botoes = id => `<span style="display:flex;gap:6px;flex-wrap:wrap"><button class="btn pequeno primario" data-acao="rl-av" data-id="${id}" data-n="bem">Lembrei</button><button class="btn pequeno" data-acao="rl-av" data-id="${id}" data-n="pouco">Mais ou menos</button><button class="btn pequeno" data-acao="rl-av" data-id="${id}" data-n="esqueci">Esqueci</button></span>`;
-  const abrir = (r, x) => x.url ? `<a class="btn pequeno" href="${esc(x.url)}" target="_blank" rel="noopener">Abrir fichamento</a>` : `<button class="btn pequeno" data-acao="rl-abrir" data-id="${r.id}">Abrir</button>`;
+  const abrir = (r, x) => x.url ? `<a class="btn pequeno" href="${esc(window.U.urlSegura(x.url))}" target="_blank" rel="noopener">Abrir fichamento</a>` : `<button class="btn pequeno" data-acao="rl-abrir" data-id="${r.id}">Abrir</button>`;
 
   function aba() {
     const dev = devidas(), todas = revs().filter(dadosDe), prox = todas.filter(r => r.dados.prox > hoje()).sort((a, b) => a.dados.prox.localeCompare(b.dados.prox));

@@ -1,7 +1,7 @@
 // PAUTA · service worker
 // Para publicar uma versão nova, mude o número abaixo (pauta-v2 -> pauta-v3).
-const V = 'pauta-v31';
-const SHELL = ['./', './index.html', './app.js', './util.js', './dados.js', './onenote.js', './semente.js', './config.js', './metas.js', './estudos.js', './corpo.js', './carreira.js', './hobbies.js', './processo.js', './legale.js', './baralhos.js', './casa.js', './avisos.js', './captura.js', './revisoes.js', './roteiro.js', './escrita.js', './chamadas.js', './revleitura.js', './metaleitura.js', './semestre.js', './offline.js', './agenda.js', './busca.js', './notas.js', './jogo.js',
+const V = 'pauta-v32';
+const SHELL = ['./', './index.html', './app.js', './util.js', './dados.js', './onenote.js', './semente.js', './config.js', './metas.js', './estudos.js', './corpo.js', './carreira.js', './hobbies.js', './processo.js', './legale.js', './baralhos.js', './casa.js', './avisos.js', './captura.js', './revisoes.js', './roteiro.js', './escrita.js', './seguranca.js', './chamadas.js', './revleitura.js', './metaleitura.js', './semestre.js', './offline.js', './agenda.js', './busca.js', './notas.js', './jogo.js',
   './manifest.webmanifest', './icon-192.png', './icon-512.png', './maskable-512.png'];
 
 self.addEventListener('install', e => {
@@ -18,6 +18,8 @@ self.addEventListener('fetch', e => {
   const req = e.request;
   // Compartilhar (share target): guarda o que veio e abre o app para decidir o destino
   if (req.method === 'POST' && new URL(req.url).pathname.endsWith('/compartilhar')) {
+    // só aceita o compartilhamento vindo do próprio sistema (nunca de um formulário de outro site)
+    if (req.headers.get('sec-fetch-site') === 'cross-site') { e.respondWith(Response.redirect('./', 303)); return; }
     e.respondWith((async () => {
       try {
         const fd = await req.formData(), c = await caches.open('pauta-compartilhado');
@@ -55,7 +57,10 @@ self.addEventListener('push', e => {
 
 self.addEventListener('notificationclick', e => {
   e.notification.close();
-  const url = new URL((e.notification.data && e.notification.data.url) || './', self.registration.scope).href;
+  // o link do aviso só pode abrir páginas do próprio Pauta
+  let alvo = new URL((e.notification.data && e.notification.data.url) || './', self.registration.scope);
+  if (alvo.origin !== self.location.origin) alvo = new URL('./', self.registration.scope);
+  const url = alvo.href;
   e.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(async cs => {
     for (const c of cs) if ('focus' in c) { await c.focus(); if ('navigate' in c && c.url !== url) { try { await c.navigate(url); } catch {} } return; }
     return self.clients.openWindow(url);

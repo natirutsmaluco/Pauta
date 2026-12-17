@@ -242,7 +242,7 @@
           <div class="kpi"><b class="num">${r.gasto ? dinheiro(r.gasto) : '–'}</b><span>gasto total</span></div>${r.n ? `<div class="kpi"><b class="num">${r.ex.filter(x => x.dados.repetir === 'sim').length}/${r.n}</b><span>vezes “quero repetir”</span></div>` : ''}</div>
         ${ASPECTOS.some(([k]) => media2(k) != null) ? `<div class="lista" style="margin-top:10px">${ASPECTOS.map(([k, t]) => { const m = media2(k); return m == null ? '' : `<div class="bloco" style="border:0;padding:2px 0"><span style="flex:1">${esc(t)}</span>${estrelas(m)}</div>`; }).join('')}</div>` : ''}
         ${d.notas ? `<p style="white-space:pre-line">${esc(d.notas)}</p>` : ''}
-        ${d.link ? `<p><a href="${esc(d.link)}" target="_blank" rel="noopener">${esc(d.link.replace(/^https?:\/\//, ''))}</a></p>` : ''}
+        ${d.link ? `<p><a href="${esc(window.U.urlSegura(d.link))}" target="_blank" rel="noopener">${esc(d.link.replace(/^https?:\/\//, ''))}</a></p>` : ''}
         <h3 style="font-size:.95rem;margin:14px 0 6px">Experiências</h3>
         ${r.n ? `<div class="lista">${r.ex.map(linhaExperiencia).join('')}</div>` : '<p class="vazio">Nenhuma ainda.</p>'}`,
       rodape: `<div class="esq"><button class="btn" type="button" data-x="editar">Editar hobby</button></div><button class="btn" type="button" data-x="agendar">Agendar</button><button class="btn primario" type="button" data-x="registrar">Registrar experiência</button>`,

@@ -114,7 +114,9 @@
     return lista.join('; ');
   }
   const ponto = s => (s && !/[.?!]$/.test(s.trim()) ? s.trim() + '.' : (s || '').trim());
-  const esc = s => String(s || '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const esc = s => String(s || '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  // só deixa passar links http(s), mailto, tel e onenote: (bloqueia javascript:, data: etc.)
+  const urlSegura = s => { const t = String(s || '').trim(); return /^(https?:\/\/|mailto:|tel:|onenote:)/i.test(t) ? t : 'about:blank'; };
 
   // devolve HTML (título em negrito)
   function abnt(b) {
@@ -163,5 +165,5 @@
       });
   }
 
-  window.U = { D, ics, linkGoogle, linkOutlook, abnt, abntTexto, autores, lerReferencias, esc };
+  window.U = { D, ics, linkGoogle, linkOutlook, abnt, abntTexto, autores, lerReferencias, esc, urlSegura };
 })();

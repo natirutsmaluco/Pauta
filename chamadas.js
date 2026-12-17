@@ -9,6 +9,7 @@
   'use strict';
   const P = window.Pauta;
   const { S, D, esc, IC } = P;
+  const U = window.U;
 
   const TIPOS = ['Artigo (revista)', 'Dossiê temático', 'Capítulo de livro', 'Congresso (resumo)', 'Congresso (trabalho completo)', 'Seleção ou bolsa', 'Outro'];
   const STATUS = ['Acompanhar', 'Em preparo', 'Submetida', 'Aceita', 'Recusada', 'Descartada'];
@@ -200,14 +201,14 @@
   function cartao(c) {
     const d = c.dados, ms = d.marcos || [], feitos = ms.filter(marcoFeito).length, venc = vencida(c), st = d.status || 'Acompanhar';
     const pct = ms.length ? Math.round(100 * feitos / ms.length) : 0;
-    return `<div class="bloco ch-card" data-acao="ch-abrir" data-id="${c.id}" style="cursor:pointer;align-items:flex-start">
-      <div class="corpo" style="flex:1;min-width:0"><div class="titulo">${esc(d.titulo)}</div>
+    return `<div class="bloco ch-card" style="align-items:flex-start">
+      <div class="corpo" data-acao="ch-abrir" data-id="${c.id}" style="flex:1;min-width:0;cursor:pointer"><div class="titulo">${esc(d.titulo)}</div>
         <div class="meta">${[d.veiculo, d.tipo, d.qualis ? 'Qualis ' + d.qualis : ''].filter(Boolean).map(esc).join(' · ')}</div>
         ${d.prazo ? `<div class="meta">Submissão até ${br(d.prazo)}${ativa(c) ? ` · <b>${contagem(d.prazo)}</b>` : ''}</div>` : '<div class="meta">Sem prazo definido</div>'}
         ${ms.length && ativa(c) ? `<div class="barra" style="margin-top:6px"><i style="width:${pct}%"></i></div><div class="meta">${feitos} de ${ms.length} etapas do cronograma</div>` : ''}</div>
       <div style="display:flex;flex-direction:column;gap:6px;align-items:flex-end">
         <span class="pilula ${venc ? 'alerta' : st === 'Aceita' ? 'ok' : st === 'Submetida' ? 'lilas' : st === 'Em preparo' ? 'aviso' : ''}">${venc ? 'Prazo vencido' : esc(st)}</span>
-        ${d.url ? `<a class="btn pequeno" href="${esc(d.url)}" target="_blank" rel="noopener" onclick="event.stopPropagation()">Edital</a>` : ''}</div></div>`;
+        ${d.url ? `<a class="btn pequeno" href="${esc(U.urlSegura(d.url))}" target="_blank" rel="noopener noreferrer">Edital</a>` : ''}</div></div>`;
   }
 
   function corpoChamadas() {

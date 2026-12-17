@@ -499,7 +499,7 @@
   // devolve as linhas do PDF e os trechos coloridos (destaques)
   async function lerPdf(arquivo) {
     const lib = await carregarPdfjs(), OPS = lib.OPS;
-    const doc = await lib.getDocument({ data: new Uint8Array(await arquivo.arrayBuffer()) }).promise;
+    const doc = await lib.getDocument({ data: new Uint8Array(await arquivo.arrayBuffer()), isEvalSupported: false, enableScripting: false }).promise;
     const linhas = [], coloridos = [];
     for (let p = 1; p <= doc.numPages; p++) {
       const pg = await doc.getPage(p), tc = await pg.getTextContent(), grupos = [];

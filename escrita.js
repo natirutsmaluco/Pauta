@@ -147,7 +147,7 @@
                 <button class="btn pequeno" data-acao="esc-copiar" data-t="${esc(ci.par)}" title="Citação entre parênteses">${esc(ci.par)}</button>
                 <button class="btn pequeno" data-acao="esc-copiar" data-t="${esc(ci.nar)}" title="Citação no texto">${esc(ci.nar)}</button>
                 <button class="btn pequeno" data-acao="esc-citar" data-oid="${o.id}">Com página…</button>
-                ${o.onenote_url ? `<a class="btn pequeno" href="${esc(o.onenote_url)}" target="_blank" rel="noopener">${IC.nota} Fichamento</a>` : `<button class="btn pequeno" data-acao="criar-fichamento" data-id="${o.id}">${IC.nota} Fichar</button>`}
+                ${o.onenote_url ? `<a class="btn pequeno" href="${esc(U.urlSegura(o.onenote_url))}" target="_blank" rel="noopener">${IC.nota} Fichamento</a>` : `<button class="btn pequeno" data-acao="criar-fichamento" data-id="${o.id}">${IC.nota} Fichar</button>`}
                 <button class="btn pequeno" data-abrir="obra:${o.id}">Abrir</button></div></div>`; }).join('')}</div>
             <div class="acoes" style="margin-top:12px"><button class="btn pequeno primario" data-acao="esc-refs" data-id="${p.id}">Copiar referências (ABNT)</button><button class="btn pequeno" data-acao="esc-exp" data-id="${p.id}" data-f="txt">.txt</button><button class="btn pequeno" data-acao="esc-exp" data-id="${p.id}" data-f="bib">BibTeX</button><button class="btn pequeno" data-acao="esc-exp" data-id="${p.id}" data-f="ris">RIS (Zotero, Mendeley)</button></div>`
             : '<p class="vazio">Ligue as obras da sua Bibliografia a este projeto para ter as citações, as referências em ABNT e o andamento dos fichamentos num lugar só.</p>'}</section>
