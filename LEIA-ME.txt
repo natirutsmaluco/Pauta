@@ -2,6 +2,16 @@ PAUTA (v2.5)
 Metas, tarefas, estudos, treinos, alimentação, carreira, bibliografia e edital
 do mestrado. Os dados ficam on-line, então o celular e o computador veem a mesma coisa.
 
+NOVO NA 2.25
+- Semestre (Estudos > Semestre): cadastre as disciplinas da pós e do mestrado (curso, semestre,
+  professor) e suas avaliações (prova, trabalho, seminário, entrega, outro) com data. Cada
+  avaliação vira pendência com prazo (aparece em Hoje, na Agenda e nos avisos); provas e
+  seminários ganham uma pendência de preparo 7 e 5 dias antes (ajustável por avaliação).
+- A tela mostra o semestre semana a semana, com "semana pesada" quando há 3 ou mais entregas
+  (ou 2 provas/seminários), o andamento do semestre e as disciplinas com a próxima avaliação.
+  Entram também as entregas marcadas nas áreas Pós Legale, Processo Civil e Mestrado e os prazos
+  das Chamadas. Dá para filtrar por curso e navegar entre semestres.
+
 NOVO NA 2.24
 - Plano adaptativo (Estudos): o que ficou para trás na semana é diluído nos dias que restam, como
   sugestão no bloco ("+15 min de reposição"), até 20 min a mais por dia (ajustável em Ajustes).
