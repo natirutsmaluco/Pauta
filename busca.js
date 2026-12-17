@@ -23,6 +23,7 @@
     cartao: id => { const c = P.itens('cartao').find(x => x.id === id); if (c && P.editarCartaoQualquer) P.editarCartaoQualquer(c); },
     baralho: id => P.acoes['anki-baralho'] && P.acoes['anki-baralho']({ id }),
     nota: id => P.abrirNota && P.abrirNota(id),
+    chamada: id => P.abrirChamada && P.abrirChamada(id),
     escrita: id => { P.acoes['esc-sel'] && P.acoes['esc-sel']({ id }); P.irPara('escrita'); },
     casa: id => { P.irPara('casa'); setTimeout(() => P.acoes['casa-tarefa-editar']({ id }), 80); },
     meta: id => { P.irPara('metas'); setTimeout(() => P.acoes['meta-editar'] && P.acoes['meta-editar']({ id }), 80); },
@@ -33,9 +34,9 @@
     aula: id => { const r = P.registros('aula', x => x.id === id)[0]; P.irItem('estudos', r && r.dados.curso === 'legale' ? 'legale' : r && r.dados.curso === 'dpc' ? 'dpc' : 'hoje'); }
   };
   P.abrirRef = (tipo, id) => { if (ABRIR[tipo]) { lembrar(tipo, id); ABRIR[tipo](id); } };
-  const ROTULO = { nav: 'Ir para', cmd: 'Comando', tarefa: 'Pendência', evento: 'Compromisso', obra: 'Bibliografia', cartao: 'Cartão', baralho: 'Baralho', nota: 'Nota', escrita: 'Escrita', casa: 'Casa',
+  const ROTULO = { nav: 'Ir para', cmd: 'Comando', tarefa: 'Pendência', evento: 'Compromisso', obra: 'Bibliografia', cartao: 'Cartão', baralho: 'Baralho', nota: 'Nota', escrita: 'Escrita', chamada: 'Chamada', casa: 'Casa',
     meta: 'Meta', lit: 'Literatura', hobby: 'Hobby', producao: 'Produção acadêmica', candidatura: 'Currículo', aula: 'Videoaula' };
-  const ICONE = { nav: 'prox', cmd: 'mais', tarefa: 'pendencias', evento: 'calendario', obra: 'bibliografia', cartao: 'palavra', baralho: 'palavra', nota: 'notas', escrita: 'edital', casa: 'casa', meta: 'metas', lit: 'livro', hobby: 'hobbies', producao: 'edital', candidatura: 'carreira', aula: 'estudos' };
+  const ICONE = { nav: 'prox', cmd: 'mais', tarefa: 'pendencias', evento: 'calendario', obra: 'bibliografia', cartao: 'palavra', baralho: 'palavra', nota: 'notas', escrita: 'edital', chamada: 'edital', casa: 'casa', meta: 'metas', lit: 'livro', hobby: 'hobbies', producao: 'edital', candidatura: 'carreira', aula: 'estudos' };
 
   // ------------------------------------------------------------------
   // índice (refeito só quando os dados mudam)
@@ -53,6 +54,7 @@
         case 'cartao': add('cartao', i.id, d.lacuna ? semLinks(d.lacuna.texto).replace(/\[\[([^\]:]+)(::[^\]]*)?\]\]/g, '$1') : d.frente, d.lacuna ? d.fonte : d.verso, [d.fonte, d.notas, d.verso].join(' ')); break;
         case 'baralho': add('baralho', i.id, d.nome, `${P.itens('cartao').filter(c => c.dados.baralho_id === i.id).length} cartões`, d.origem); break;
         case 'nota': add('nota', i.id, d.titulo || curto(semLinks(d.texto), 60) || 'Nota sem título', curto(semLinks(d.texto).replace(/^#+\s*/gm, ''), 110), semLinks(d.texto) + ' ' + (d.tags || []).join(' '), (i.atualizado_em || '').slice(0, 10)); break;
+        case 'chamada': add('chamada', i.id, d.titulo, [d.veiculo, d.prazo ? 'prazo ' + D.curta(d.prazo) : '', d.status].filter(Boolean).join(' · '), [d.tema, d.notas, d.normas && d.normas.extras].join(' ')); break;
         case 'escrita': add('escrita', i.id, d.titulo, `projeto de escrita${d.prazo ? ' · prazo ' + D.curta(d.prazo) : ''}`, (d.capitulos || []).map(c => c.titulo).join(' ') + ' ' + (d.notas || '')); break;
         case 'casa-tarefa': add('casa', i.id, d.nome, d.ativa === false || !d.rec ? 'sugestão (sem recorrência)' : 'tarefa da casa', d.notas); break;
         case 'literatura': add('lit', i.id, d.titulo, [d.autor, d.status].filter(Boolean).join(' · '), d.notas, d.fim || d.inicio); break;

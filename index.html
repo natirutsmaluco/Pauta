@@ -120,6 +120,12 @@ main#main{padding:30px clamp(16px,4vw,44px) 110px;max-width:1220px;width:100%;mi
 .btn.pequeno.icone{width:32px}
 .btn svg{width:17px;height:17px}
 .btn:disabled{opacity:.5;cursor:default}
+.ch-marco,.ch-data{display:grid;gap:8px;align-items:center;margin-bottom:8px}
+.ch-marco{grid-template-columns:22px minmax(0,1fr) 150px 38px}
+.ch-data{grid-template-columns:minmax(0,1fr) 150px 38px}
+.ch-marco input[type=checkbox]{width:18px;height:18px;margin:0}
+.ch-marco .btn,.ch-data .btn{padding:6px 0;min-width:0}
+@media(max-width:560px){.ch-marco{grid-template-columns:22px minmax(0,1fr) 38px}.ch-marco input[type=date]{grid-column:2/3;grid-row:2}.ch-data{grid-template-columns:minmax(0,1fr) 38px}.ch-data input[type=date]{grid-column:1/2;grid-row:2}}
 .campo{display:flex;flex-direction:column;gap:5px;min-width:0}
 .campo>span{font-size:.8rem;font-weight:600;color:var(--mute)}
 input[type=text],input[type=email],input[type=password],input[type=date],input[type=time],input[type=datetime-local],input[type=url],input[type=search],input[type=number],select,textarea{
@@ -846,6 +852,7 @@ label.chip:has(input:checked){border-color:var(--acento);background:var(--acento
 <script src="revisoes.js"></script>
 <script src="roteiro.js"></script>
 <script src="escrita.js"></script>
+<script src="chamadas.js"></script>
 <script src="agenda.js"></script>
 <script src="busca.js"></script>
 <script src="notas.js"></script>

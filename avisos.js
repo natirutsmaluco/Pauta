@@ -101,6 +101,7 @@
       else add(new Date(ini.getTime() - (Number(c.antecedencia) || 0) * 60e3), e.titulo, `${Number(c.antecedencia) ? 'Em ' + c.antecedencia + ' min · ' : ''}às ${e.inicio.slice(11, 16)}${e.local ? ' · ' + e.local : ''}`, './#calendario', 'ev:' + e.id);
     }
 
+    if (c.tarefas && P.chamadasAvisos) { try { P.chamadasAvisos(add, em, dias, hoje, c.horaTarefas); } catch (e) { console.warn(e); } }
     if (c.tarefas) {
       const abertas = S.tarefas.filter(t => t.status !== 'Feito'), porDia = {};
       for (const t of abertas) {

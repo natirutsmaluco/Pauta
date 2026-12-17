@@ -2,6 +2,22 @@ PAUTA (v2.5)
 Metas, tarefas, estudos, treinos, alimentação, carreira, bibliografia e edital
 do mestrado. Os dados ficam on-line, então o celular e o computador veem a mesma coisa.
 
+NOVO NA 2.23
+- Chamadas (Estudos > Chamadas, ou aba "Chamadas" dentro da Escrita acadêmica): cadastre editais
+  de revistas, dossiês, capítulos, congressos e seleções, com título, veículo, tipo, prazo, link,
+  outras datas (resultado, evento), normas (palavras, idioma, citação, avaliação cega, template,
+  exigências) e qualis.
+- Cronograma-base: a partir do prazo, o Pauta monta as etapas de trás para a frente (resumo,
+  referencial, rascunho, revisão, adaptação ao template, revisão por outra pessoa, anonimização
+  se a avaliação for cega, submissão). Se o prazo é curto, as etapas são comprimidas; abaixo de
+  uma semana ficam só as essenciais. Cada etapa vira pendência com prazo (entra no Hoje, no
+  Roteiro e nos avisos) e pode ser editada.
+- O prazo e as outras datas viram compromissos de dia inteiro (sincronizam com o Google Agenda).
+- Avisos no celular: 30, 14, 7, 3 e 1 dia antes do prazo, e no último dia.
+- Painel de próximos prazos, filtros (abertas, enviadas, todas), "Feito" direto na lista,
+  ligação opcional com um projeto de escrita (prazo do rascunho e meta de palavras) e
+  Importar (JSON). Busca (Ctrl K) encontra chamadas.
+
 NOVO NA 2.22
 - Estudos: a matéria agora aparece só como "Inglês" (antes: "Inglês · Mairo Vergara") no
   tempo de estudo, no plano e no pomodoro. O tempo continua somado em um único Inglês,

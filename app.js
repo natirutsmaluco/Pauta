@@ -6,7 +6,7 @@
   const { D, esc } = U;
   const $ = (s, r = document) => r.querySelector(s);
   const $$ = (s, r = document) => [...r.querySelectorAll(s)];
-  const VERSAO = '2.22';
+  const VERSAO = '2.23';
 
   const STATUS = ['A fazer', 'Em andamento', 'Feito', 'Adiado'];
   const STATUS_BIB = ['A ler', 'Lendo', 'Lido', 'Fichado'];
@@ -52,9 +52,9 @@
     revisoes: svg('<path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v4h4"/><path d="M12 7v5l3 2"/>')
   };
   // [id, rótulo, aparece na barra do celular]
-  const COR_VISTA = { progresso: '#8E1B3A', hoje: '#FDAB3D', metas: '#00C875', calendario: '#579BFC', pendencias: '#A25DDC', estudos: '#6161FF', corpo: '#E2445C', carreira: '#00A9A5', hobbies: '#FF7A00', casa: '#B5651D', notas: '#6161FF', revisoes: '#8E1B3A', roteiro: '#FDAB3D', equilibrio: '#00A9A5', escrita: '#00A9A5', bibliografia: '#FF158A', edital: '#0086C0', ajustes: '#676879' };
+  const COR_VISTA = { progresso: '#8E1B3A', hoje: '#FDAB3D', metas: '#00C875', calendario: '#579BFC', pendencias: '#A25DDC', estudos: '#6161FF', corpo: '#E2445C', carreira: '#00A9A5', hobbies: '#FF7A00', casa: '#B5651D', notas: '#6161FF', revisoes: '#8E1B3A', roteiro: '#FDAB3D', equilibrio: '#00A9A5', escrita: '#00A9A5', chamadas: '#00A9A5', bibliografia: '#FF158A', edital: '#0086C0', ajustes: '#676879' };
   const VISTAS = [
-    ['hoje', 'Hoje', true], ['roteiro', 'Roteiro do dia', false], ['calendario', 'Agenda', true], ['pendencias', 'Pendências', false], ['estudos', 'Estudos', true], ['escrita', 'Escrita acadêmica', false], ['notas', 'Notas', false], ['bibliografia', 'Bibliografia', false], ['edital', 'Edital', false],
+    ['hoje', 'Hoje', true], ['roteiro', 'Roteiro do dia', false], ['calendario', 'Agenda', true], ['pendencias', 'Pendências', false], ['estudos', 'Estudos', true], ['escrita', 'Escrita acadêmica', false], ['chamadas', 'Chamadas', false], ['notas', 'Notas', false], ['bibliografia', 'Bibliografia', false], ['edital', 'Edital', false],
     ['corpo', 'Corpo', false], ['casa', 'Casa', true], ['hobbies', 'Hobbies', false], ['carreira', 'Carreira', false], ['metas', 'Metas', false], ['revisoes', 'Revisões', false], ['equilibrio', 'Equilíbrio', false], ['progresso', 'Conquistas', false], ['ajustes', 'Ajustes', false]
   ];
   // 2.6: seções com submenu. Itens com "aba" são páginas internas de Estudos.
@@ -63,7 +63,7 @@
     { id: 'agenda', r: 'Agenda', ic: 'calendario', itens: [{ v: 'calendario', r: 'Agenda' }, { v: 'pendencias', r: 'Pendências' }] },
     { id: 'estudos', r: 'Estudos', ic: 'estudos', itens: [{ v: 'estudos', aba: 'hoje', r: 'Hoje dos estudos' }, { v: 'estudos', aba: 'ingles', r: 'Inglês' },
       ...(P.abasEstudos || []).map(([a, r]) => ({ v: 'estudos', aba: a, r })), { v: 'estudos', aba: 'leitura', r: 'Leitura' }, { v: 'estudos', aba: 'plano', r: 'Plano' },
-      { v: 'escrita', r: 'Escrita acadêmica' }, { v: 'notas', r: 'Notas' }, { v: 'bibliografia', r: 'Bibliografia' }, { v: 'edital', r: 'Edital' }] },
+      { v: 'escrita', r: 'Escrita acadêmica' }, { v: 'chamadas', r: 'Chamadas' }, { v: 'notas', r: 'Notas' }, { v: 'bibliografia', r: 'Bibliografia' }, { v: 'edital', r: 'Edital' }] },
     { id: 'vida', r: 'Vida', ic: 'vida', itens: [{ v: 'corpo', r: 'Corpo' }, { v: 'casa', r: 'Casa' }, { v: 'hobbies', r: 'Hobbies' }, { v: 'carreira', r: 'Carreira' }] },
     { id: 'progresso', r: 'Progresso', ic: 'progresso', itens: [{ v: 'metas', r: 'Metas' }, { v: 'revisoes', r: 'Revisões' }, { v: 'equilibrio', r: 'Equilíbrio' }, { v: 'progresso', r: 'Conquistas' }] },
     { id: 'ajustes', r: 'Ajustes', ic: 'ajustes', itens: [{ v: 'ajustes', r: 'Ajustes' }] }
@@ -1117,7 +1117,7 @@
     }).join('');
   }
   // barra do celular: Hoje · Agenda · + · Estudos · Casa · Mais
-  const MOVEL = [['hoje', 'Hoje', 'hoje', ['hoje', 'roteiro']], ['calendario', 'Agenda', 'calendario', ['calendario', 'pendencias']], ['estudos', 'Estudos', 'estudos', ['estudos', 'escrita', 'notas', 'bibliografia', 'edital']], ['casa', 'Casa', 'casa', ['casa']]];
+  const MOVEL = [['hoje', 'Hoje', 'hoje', ['hoje', 'roteiro']], ['calendario', 'Agenda', 'calendario', ['calendario', 'pendencias']], ['estudos', 'Estudos', 'estudos', ['estudos', 'escrita', 'chamadas', 'notas', 'bibliografia', 'edital']], ['casa', 'Casa', 'casa', ['casa']]];
   function renderNav() {
     const nav = $('#nav');
     let h = `<div class="marca"><img src="icon-192.png" alt=""> <span>Pauta</span></div>
