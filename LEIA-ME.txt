@@ -2,6 +2,12 @@ PAUTA (v2.5)
 Metas, tarefas, estudos, treinos, alimentação, carreira, bibliografia e edital
 do mestrado. Os dados ficam on-line, então o celular e o computador veem a mesma coisa.
 
+NOVO NA 2.28 (flashcards em ordem aleatória)
+- Ao estudar um baralho (ou "Estudar tudo"), os cartões deixam de seguir sempre a mesma ordem:
+  os "novos" são sorteados entre si, os "revisar" entre si e os "aprendendo" que já venceram
+  entre si. A ordem entre os grupos continua a de sempre (aprendendo vencidos, depois revisões,
+  depois novos), e o limite diário de cartões novos continua pegando os primeiros do baralho.
+
 NOVO NA 2.27 (segunda rodada de testes de robustez)
 - Sair da conta agora apaga do aparelho a cópia offline dos dados, a fila de alterações, os
   acessos ao Google/OneNote e os áudios em cache. Se houver alterações feitas sem internet que

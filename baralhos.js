@@ -168,6 +168,8 @@
   // tela de revisão
   // ------------------------------------------------------------------
   let sessao = null;
+  // Fisher-Yates
+  function embaralhar(l) { for (let i = l.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [l[i], l[j]] = [l[j], l[i]]; } return l; }
   function estudar(ids) {
     ids = (ids && ids.length ? ids : baralhos().map(b => b.id)).filter(id => cartoes(id).length);
     if (!ids.length) { P.toast('Nenhum cartão para estudar ainda.'); return; }
@@ -183,7 +185,8 @@
         else if (s.vence < fim) aprend.push(c.id);
       }
     }
-    rev.sort((a, b) => venceDe(a) - venceDe(b));
+    // ordem sorteada dentro de cada grupo (novos entre novos, revisões entre revisões); a de aprendendo é sorteada no proximo()
+    embaralhar(rev); embaralhar(novos);
     if (!aprend.length && !rev.length && !novos.length) { P.toast('Tudo revisado por hoje. Volte amanhã.'); return; }
     sessao = { ids, aprend, rev, novos, porTrilha: {}, atual: null, verso: false, inicio: Date.now(), feitos: 0, acertos: 0, novosFeitos: {}, desfazer: [], lento: false, salvos: 0 };
     abrirTela(); proximo();
@@ -194,6 +197,9 @@
   function proximo() {
     const s = sessao, agora = Date.now();
     s.aprend.sort((a, b) => venceDe(a) - venceDe(b));
+    // entre os cartões "aprendendo" que já venceram, a ordem é sorteada; os que ainda não venceram esperam a vez
+    const vencidos = s.aprend.filter(x => venceDe(x) <= agora).length;
+    if (vencidos > 1) { const v = embaralhar(s.aprend.slice(0, vencidos)); s.aprend.splice(0, vencidos, ...v); }
     let id = null, fila = null;
     if (s.aprend.length && venceDe(s.aprend[0]) <= agora) fila = s.aprend;
     else if (s.rev.length) fila = s.rev;
