@@ -1,10 +1,15 @@
-PAUTA (v2.35)
+PAUTA (v2.36)
 Metas, tarefas, agenda, estudos, treinos, casa, carreira e bibliografia em um app
 só, com os mesmos dados no celular e no computador.
 
 O código é público; os dados não. Tudo o que é de quem usa (nomes de cursos, de
 pessoas e de lugares, identificadores das integrações) fica no banco, protegido por
 login, e entra na tela depois da entrada. Aqui só existem nomes genéricos.
+
+NOVO NA 2.36 (cópias offline)
+- Uma versão nova apaga do aparelho só as cópias antigas do próprio Pauta. Antes, apagava
+  também as de outros apps publicados no mesmo endereço.
+- O que foi compartilhado com o app não se perde se uma versão nova entrar no mesmo instante.
 
 NOVO NA 2.35 (aulas de inglês com professor)
 - No fim da aula, o professor grava direto no banco: cartões, lição de casa, tempo e

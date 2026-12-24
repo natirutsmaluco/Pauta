@@ -1,6 +1,6 @@
 // PAUTA · service worker
 // Para publicar uma versão nova, aumente o número abaixo.
-const V = 'pauta-v43';
+const V = 'pauta-v44';
 const SHELL = ['./', './index.html', './app.js', './perfil.js', './acesso.js', './pausas.js', './util.js', './dados.js', './onenote.js', './semente.js', './config.js', './metas.js', './estudos.js', './corpo.js', './carreira.js', './retornos.js', './hobbies.js', './pos2.js', './pos1.js', './baralhos.js', './tutoria.js', './ingles.js', './casa.js', './avisos.js', './captura.js', './revisoes.js', './roteiro.js', './escrita.js', './trechos.js', './seguranca.js', './chamadas.js', './radar.js', './revleitura.js', './metaleitura.js', './semestre.js', './paginas.js', './offline.js', './agenda.js', './busca.js', './notas.js', './jogo.js',
   './vendor/fontes/fontes.css', './vendor/fontes/figtree-latin.woff2', './vendor/fontes/poppins-latin-500.woff2', './vendor/fontes/poppins-latin-600.woff2', './vendor/fontes/poppins-latin-700.woff2',
   './manifest.webmanifest', './icon-192.png', './icon-512.png', './maskable-512.png'];
@@ -9,8 +9,10 @@ self.addEventListener('install', e => {
   e.waitUntil(caches.open(V).then(c => c.addAll(SHELL)).then(() => self.skipWaiting()));
 });
 
+// Outros apps publicados no mesmo endereço dividem este armazenamento: aqui só saem as cópias antigas do Pauta.
+const FICAM = [V, 'pauta-audio', 'pauta-compartilhado'];
 self.addEventListener('activate', e => {
-  e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== V && k !== 'pauta-audio').map(k => caches.delete(k)))).then(() => self.clients.claim()));
+  e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k.startsWith('pauta-') && !FICAM.includes(k)).map(k => caches.delete(k)))).then(() => self.clients.claim()));
 });
 
 // Só os arquivos do próprio app passam por aqui (rede primeiro, cópia local se estiver sem internet).
