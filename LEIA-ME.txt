@@ -1,0 +1,107 @@
+PAUTA (v2.34)
+Metas, tarefas, agenda, estudos, treinos, casa, carreira e bibliografia em um app
+só, com os mesmos dados no celular e no computador.
+
+O código é público; os dados não. Tudo o que é de quem usa (nomes de cursos, de
+pessoas e de lugares, identificadores das integrações) fica no banco, protegido por
+login, e entra na tela depois da entrada. Aqui só existem nomes genéricos.
+
+NOVO NA 2.34 (segurança)
+- A sessão termina dois dias depois da entrada. O que ainda não subiu espera na fila
+  do aparelho e sobe na entrada seguinte; a cópia local dos dados é apagada.
+- Segundo fator por aplicativo autenticador, troca de senha com conferência de
+  vazamentos e "Esqueci a senha", em Ajustes > Segurança.
+- A mesma página mostra os acessos, encerra os outros aparelhos e lista as contas de
+  administração que também precisam de proteção.
+- "Sair" encerra só o aparelho em que você está e desliga os avisos nele.
+- Cópias: agora levam tudo, são abertas e conferidas depois de guardadas, e
+  "Restaurar cópia" compara linha por linha antes de trazer de volta o que falta.
+- Fontes servidas pelo próprio app e política de conteúdo mais fechada.
+
+COMO TESTAR ANTES DE CONFIGURAR
+Com o config.js vazio, o app abre em MODO DEMONSTRAÇÃO: funciona inteiro, mas os dados
+ficam só naquele aparelho e os arquivos anexados somem ao fechar.
+
+======================================================================
+PASSO 1. PUBLICAR NO GITHUB PAGES
+======================================================================
+1. Crie um repositório chamado Pauta e envie os arquivos desta pasta.
+2. Settings > Pages > Source: "Deploy from a branch" > Branch: main / (root) > Save.
+3. Em um ou dois minutos o app abre em https://SEU-USUARIO.github.io/Pauta/
+   (o endereço repete as maiúsculas do nome do repositório).
+Antes de enviar qualquer mudança: nada de senha, chave secreta, nome, e-mail ou dado
+pessoal no código, nos comentários ou na mensagem do envio. O histórico também é público.
+
+======================================================================
+PASSO 2. CRIAR O BANCO NO SUPABASE
+======================================================================
+1. Em supabase.com, crie um projeto (região South America) e guarde a senha do banco.
+2. SQL Editor > New query: cole TODO o supabase.sql e clique em Run. Pode rodar de novo
+   quando quiser; o que já existe é mantido.
+3. Authentication > Users > Add user > Create new user: e-mail, uma senha de 15
+   caracteres ou mais e "Auto Confirm User". O banco aceita uma conta só.
+4. Authentication > Sign In / Providers: desligue "Allow new users to sign up".
+5. Authentication > URL Configuration > Site URL: o endereço do passo 1.
+6. Project Settings > API Keys: copie a Project URL e a "Publishable key"
+   (sb_publishable_...). NUNCA use a "secret key" nem a "service_role".
+
+======================================================================
+PASSO 3. PREENCHER O config.js
+======================================================================
+   supabaseUrl:  'https://SEU-PROJETO.supabase.co',
+   supabaseKey:  'sb_publishable_...'
+Troque também o endereço do Supabase na linha "Content-Security-Policy", no alto do
+index.html. Esses dois valores não são senhas: quem protege os dados é o login e as
+regras do supabase.sql.
+
+======================================================================
+PASSO 4. INTEGRAÇÕES (opcionais)
+======================================================================
+Os identificadores são informados dentro do app, em Ajustes > Integrações.
+- Google Agenda: em console.cloud.google.com, ative a Google Calendar API e crie um
+  "OAuth client ID" do tipo Web, com https://SEU-USUARIO.github.io em "Authorized
+  JavaScript origins".
+- OneNote: em entra.microsoft.com > App registrations > New registration, aceite contas
+  pessoais, cadastre o endereço do app como "Single-page application (SPA)" (não "Web") e
+  dê a permissão delegada Notes.ReadWrite. Não precisa de "client secret".
+
+======================================================================
+PASSO 5. INSTALAR E PROTEGER
+======================================================================
+- Android (Chrome): menu > "Instalar app". Computador (Chrome ou Edge): ícone de instalar
+  na barra de endereço. iPhone: Compartilhar > "Adicionar à Tela de Início".
+- Ajustes > Segurança: ligue o segundo fator em dois autenticadores.
+- Ligue o segundo fator ou uma chave de acesso no GitHub, no Supabase e no e-mail da
+  conta: quem entra neles passa por cima do app.
+
+======================================================================
+USO
+======================================================================
+- Avisos com o app fechado: Ajustes > Avisos.
+- Cópias: uma por semana, automática, em Ajustes > Cópias e exportação. O supabase.sql
+  guarda outra dentro do banco, fora do alcance do app.
+- Arquivos anexados: até 50 MB cada; o plano gratuito do Supabase guarda 1 GB.
+- Um projeto gratuito do Supabase sem uso por 7 dias é pausado. Os dados ficam; entre em
+  supabase.com e clique em "Restore project".
+- Metas de calorias são estimativas (fórmula de Mifflin-St Jeor), não orientação de saúde.
+
+SE ALGO DER ERRADO
+- "O banco ainda não foi criado": rode o supabase.sql.
+- "E-mail ou senha incorretos": confira se o usuário foi criado com "Auto Confirm User".
+- Perdeu o celular do segundo fator: no Supabase, SQL Editor, rode
+  delete from auth.mfa_factors;   e entre só com a senha. Depois ligue de novo.
+- OneNote, "endereço de retorno não confere": precisa ser idêntico ao que aparece em
+  Ajustes > Integrações, com a barra no final.
+
+ATUALIZAR
+Troque os arquivos e, no sw.js, aumente o número da versão (V). O app se atualiza ao abrir.
+
+ARQUIVOS
+  index.html, app.js     tela, estilos e núcleo
+  acesso.js, dados.js    entrada, segurança e conversa com o banco
+  offline.js, sw.js      uso sem internet, fila e cópias
+  perfil.js              nomes próprios, lidos do banco
+  config.js              endereço e chave pública do banco
+  supabase.sql           tabelas, regras e proteções do banco
+  demais .js             um por assunto (metas, estudos, casa, corpo, carreira...)
+  vendor/                pdf.js (Apache 2.0) e fontes Figtree e Poppins (OFL 1.1)
