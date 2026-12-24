@@ -76,6 +76,7 @@
       }
     }
     s.reps = (s.reps || 0) + 1; s.ultima = agora;
+    if (nota === 1) { s.erros = (s.erros || 0) + 1; s.errou = agora; } // o professor de inglês usa para escolher a revisão da aula
     return s;
   }
   const rotuloIntervalo = (ms, vence) => { const m = ms / MIN; if (vence && vence >= fimDia()) { return rotuloDias(Math.round((vence - inicioDia()) / DIA)); } if (m < 60) return `${Math.max(1, Math.round(m))} min`; if (m < 1440) return `${Math.round(m / 60)} h`; return rotuloDias(ms / DIA); };
@@ -420,7 +421,7 @@
         <h3 style="font-size:.95rem;margin:14px 0 6px">Cartões</h3>
         <div class="lista">${cs.map(c => { const s = c.dados.srs || {}, st = ROT_SIT[situacao(c)];
           return `<div class="item">${ing ? `<button type="button" class="btn pequeno" data-x="ouvir" data-id="${c.id}" aria-label="Ouvir">▶</button>` : ''}<div class="corpo" data-x="editar" data-id="${c.id}" style="cursor:pointer"><div class="titulo"${ing ? ' lang="en"' : ''}>${ing ? realce(c.dados.frente, c.dados.destaques) : resumoCartao(c)}</div>
-            <div class="meta">${ing ? esc(c.dados.verso || '') : c.dados.lacuna ? esc((lacunas(c.dados.lacuna.texto)[c.dados.lacuna.i] || '').split('::')[0]) : esc((c.dados.verso || '').slice(0, 140))}${!ing && c.dados.fonte ? ` · <i>${esc(c.dados.fonte)}</i>` : ''}</div><div class="meta"><span class="pilula ${st[1]}">${st[0]}</span>${s.estado === 'revisao' ? ` · volta ${D.relativo(D.iso(new Date(s.vence)))} · intervalo ${s.ivl} d` : ''}${s.lapsos ? ` · ${s.lapsos} erro(s)` : ''}</div></div></div>`; }).join('') || '<p class="vazio">Sem cartões.</p>'}</div>
+            <div class="meta">${ing ? esc(c.dados.verso || '') : c.dados.lacuna ? esc((lacunas(c.dados.lacuna.texto)[c.dados.lacuna.i] || '').split('::')[0]) : esc((c.dados.verso || '').slice(0, 140))}${!ing && c.dados.fonte ? ` · <i>${esc(c.dados.fonte)}</i>` : ''}</div><div class="meta"><span class="pilula ${st[1]}">${st[0]}</span>${s.estado === 'revisao' ? ` · volta ${D.relativo(D.iso(new Date(s.vence)))} · intervalo ${s.ivl} d` : ''}${s.erros || s.lapsos ? ` · ${Math.max(s.erros || 0, s.lapsos || 0)} erro(s)` : ''}</div></div></div>`; }).join('') || '<p class="vazio">Sem cartões.</p>'}</div>
         <details style="margin-top:14px"><summary style="cursor:pointer;font-weight:600">Ajustes do baralho</summary>
           <div class="lado" style="margin-top:8px"><label class="campo"><span>Nome</span><input type="text" name="nome" value="${esc(d.nome)}"></label><label class="campo"><span>Origem</span><input type="text" name="origem" value="${esc(d.origem || '')}"></label></div>
           <div class="lado"><label class="campo"><span>Novos por dia</span><input type="number" min="0" max="200" name="novos" value="${cfg.novos}"></label>
@@ -917,16 +918,17 @@
         const l = lerLote(f.elements.txt.value, f.elements.sep.value, ing); if (!l.length) throw new Error('Nenhuma linha reconhecida.');
         const bid = !ing ? await baralhoDoForm(f) : f.elements.baralho.value
           || (await P.salvarItem('baralho', { nome: f.elements.novo_baralho.value.trim() || P.perfil().ingles.aulas, origem: P.perfil().ingles.origem, ordem: baralhos().length, cfg: { novos: 10 } })).id;
-        const fonte = f.elements.fonte.value.trim(), base = cartoes(bid).length, novos = [];
-        l.forEach((x, k) => {
+        const fonte = f.elements.fonte.value.trim(), base = cartoes(bid).length, novos = [], chave = t => String(t || '').toLowerCase().replace(/[^a-z0-9à-ÿ]+/g, ''), ja = new Set(ing ? cartoes(bid).map(c => chave(c.dados.frente)) : []);
+        let repetidas = 0;
+        l.forEach(x => {
           const comum = { baralho_id: bid, fonte, notas: '', origem: 'lote', data: D.hoje(), srs: { estado: 'novo' } };
-          if (ing) { const en = semAsteriscos(x.frente), pt = semAsteriscos(x.verso); novos.push({ tipo: 'cartao', dados: { ...comum, frente: en.texto, destaques: en.trechos, verso: pt.texto, destaques_pt: pt.trechos, audio: null, ordem: base + novos.length + 1 } }); }
+          if (ing) { const en = semAsteriscos(x.frente), pt = semAsteriscos(x.verso), c = chave(en.texto); if (ja.has(c)) { repetidas++; return; } ja.add(c); novos.push({ tipo: 'cartao', dados: { ...comum, frente: en.texto, destaques: en.trechos, verso: pt.texto, destaques_pt: pt.trechos, audio: null, ordem: base + novos.length + 1 } }); }
           else if (x.tipo === 'basico') novos.push({ tipo: 'cartao', dados: { ...comum, frente: x.frente, verso: x.verso, ordem: base + novos.length + 1 } });
           else { const g = uid(); lacunas(x.texto).forEach((_, i) => novos.push({ tipo: 'cartao', dados: { ...comum, frente: '', verso: '', lacuna: { texto: x.texto, i }, grupo: g, ordem: base + novos.length + 1 } })); }
         });
         P.sinc('salvando');
         for (let i = 0; i < novos.length; i += 200) await S.db.inserirVarios('itens', novos.slice(i, i + 200));
-        await P.carregar(true); P.render(); P.toast(`${novos.length} cartões importados.`);
+        await P.carregar(true); P.render(); P.toast(`${novos.length} cartões importados.${repetidas ? ` ${repetidas} já ${repetidas === 1 ? 'estava' : 'estavam'} no baralho.` : ''}`);
       }
     });
   }

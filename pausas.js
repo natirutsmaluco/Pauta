@@ -58,7 +58,7 @@
     const ch = S.itens.find(i => i.id === c.slice(8));
     return /^submeter\b/i.test(t.titulo || '') || !!(ch && ch.dados.prazo && t.prazo >= ch.dados.prazo);
   };
-  P.atrasoTarefa = t => (t.status === 'Feito' || !t.prazo || t.prazo >= hoje() ? 0 : P.prazoReal(t) ? D.diasEntre(t.prazo, hoje()) : P.diasAtraso(t.prazo, null, 't:' + t.id));
+  P.atrasoTarefa = t => (t.status === 'Feito' || !t.prazo || t.prazo >= hoje() || (P.licaoDeCasa && P.licaoDeCasa(t)) ? 0 : P.prazoReal(t) ? D.diasEntre(t.prazo, hoje()) : P.diasAtraso(t.prazo, null, 't:' + t.id));
   P.tarefaAtrasada = t => P.atrasoTarefa(t) > 0;
 
   // que curso ou rotina cada meta do dia acompanha

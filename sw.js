@@ -1,7 +1,7 @@
 // PAUTA · service worker
 // Para publicar uma versão nova, aumente o número abaixo.
-const V = 'pauta-v42';
-const SHELL = ['./', './index.html', './app.js', './perfil.js', './acesso.js', './pausas.js', './util.js', './dados.js', './onenote.js', './semente.js', './config.js', './metas.js', './estudos.js', './corpo.js', './carreira.js', './retornos.js', './hobbies.js', './pos2.js', './pos1.js', './baralhos.js', './ingles.js', './casa.js', './avisos.js', './captura.js', './revisoes.js', './roteiro.js', './escrita.js', './trechos.js', './seguranca.js', './chamadas.js', './radar.js', './revleitura.js', './metaleitura.js', './semestre.js', './paginas.js', './offline.js', './agenda.js', './busca.js', './notas.js', './jogo.js',
+const V = 'pauta-v43';
+const SHELL = ['./', './index.html', './app.js', './perfil.js', './acesso.js', './pausas.js', './util.js', './dados.js', './onenote.js', './semente.js', './config.js', './metas.js', './estudos.js', './corpo.js', './carreira.js', './retornos.js', './hobbies.js', './pos2.js', './pos1.js', './baralhos.js', './tutoria.js', './ingles.js', './casa.js', './avisos.js', './captura.js', './revisoes.js', './roteiro.js', './escrita.js', './trechos.js', './seguranca.js', './chamadas.js', './radar.js', './revleitura.js', './metaleitura.js', './semestre.js', './paginas.js', './offline.js', './agenda.js', './busca.js', './notas.js', './jogo.js',
   './vendor/fontes/fontes.css', './vendor/fontes/figtree-latin.woff2', './vendor/fontes/poppins-latin-500.woff2', './vendor/fontes/poppins-latin-600.woff2', './vendor/fontes/poppins-latin-700.woff2',
   './manifest.webmanifest', './icon-192.png', './icon-512.png', './maskable-512.png'];
 

@@ -1,7 +1,8 @@
 // =====================================================================
-// PAUTA · inglês (2.30): dois cursos ao mesmo tempo, cada um no seu tópico.
+// PAUTA · inglês (2.35): dois cursos ao mesmo tempo, cada um no seu tópico.
 // 1) Programa com professor: item tipo 'programa' com estágios, unidades, aulas com dia e hora, checagens e
 //    provas. Se os eventos "Inglês: …" estão no Google Agenda conectado, o dia e a hora de lá valem.
+//    No fim da aula, o professor grava o que aconteceu (tutoria.js): a aula fica feita sozinha e a próxima é a que ele disse.
 // 2) Curso on-line: etapas, aula em que parou e 20 minutos por dia.
 // Os nomes do professor e do curso, as etapas e o programa ficam no banco (perfil.js e item 'programa').
 // Progresso em prefs.ingles { etapa, inicio, fim, aulas, programa: { feitas, checagens } }.
@@ -79,28 +80,70 @@
       if (janela.length === evs.length) janela.forEach((l, i) => { l.data = evs[i].d; l.hora = evs[i].h || l.hora; });
       else janela.forEach(l => { const m = evs.find(x => x.d === l.data); if (m && m.h) l.hora = m.h; });
     }
-    // aula feita: marcada à mão, ou com pelo menos 2/3 do tempo de aula registrado naquele dia (um bloco curto não vale a aula inteira)
-    const f = objeto(progresso().feitas), porDia = new Map(), minimo = Math.round((Number(p.minutos) || 60) * 2 / 3);
-    for (const r of S.registros) if (doIngles(r) && cursoDe(r) === 'aulas' && !/simulado|revis/i.test(tit(r))) porDia.set(r.data, (porDia.get(r.data) || 0) + (Number(r.dados.minutos) || 0));
-    for (const l of out) { l.min = porDia.get(l.data) || 0; l.feita = f[l.id] || (f[l.id] !== false && l.min >= minimo ? l.data : null); }
+    // aula feita: marcada à mão, gravada pelo professor, ou com pelo menos 2/3 do tempo de aula registrado naquele dia (um bloco curto não vale a aula inteira)
+    // o registro com o nome (ou o código) de uma aula é dela; o que só diz o professor vai para a aula do dia
+    const f = objeto(progresso().feitas), T = P.tutoria.dados(), minimo = Math.round((Number(p.minutos) || 60) * 2 / 3), porAula = new Map(), porDia = new Map(), titulos = new Map();
+    const soma = (m, c, v) => m.set(c, (m.get(c) || 0) + v);
+    for (const l of out) { const t = tituloRegistro(l); titulos.set(t, [...(titulos.get(t) || []), l]); }
+    for (const r of S.registros) {
+      if (!doIngles(r) || cursoDe(r) !== 'aulas' || /simulado|revis/i.test(tit(r))) continue;
+      const min = Number(r.dados.minutos) || 0, id = T.refs.get(r.dados.aula), ls = titulos.get(tit(r));
+      if (id) soma(porAula, id, min);
+      else if (ls) soma(porAula, [...ls].sort((x, y) => Math.abs(D.diasEntre(x.data, r.data)) - Math.abs(D.diasEntre(y.data, r.data)))[0].id, min);
+      else soma(porDia, r.data, min);
+    }
+    // num dia em que o professor deu outra aula, o tempo sem nome não é da aula que estava na agenda
+    const diasDele = new Set([...T.porId.values()].map(x => x.dados.feita));
+    for (const l of out) {
+      l.prof = T.porId.get(l.id) || null;
+      l.min = (porAula.get(l.id) || 0) + (l.prof || !diasDele.has(l.data) ? porDia.get(l.data) || 0 : 0);
+      l.feita = f[l.id] || (f[l.id] === false ? null : l.prof ? l.prof.dados.feita : l.min >= minimo ? l.data : null);
+    }
     memo = { k, v: out };
     return out;
   }
   const aulaDe = iso => aulas().find(l => l.data === iso) || null;
-  const proxima = () => aulas().find(l => !l.feita && l.data >= hoje() && !P.pausado('ingles', l.data)) || null;
+  // a próxima: a que o professor disse vale mais que a agenda. A que ficou para trás vai para o próximo dia de aula.
+  function proxima() {
+    const as = aulas(), h = hoje(), a = as.find(l => !l.feita && l.data >= h && !P.pausado('ingles', l.data)) || null;
+    const pos = P.tutoria.posicao(), l = pos && as.find(x => x.id === pos.id);
+    if (!l || l.feita || l === a) return a;
+    let dia = pos.data >= h ? pos.data : l.data >= h ? l.data : a ? a.data : h;
+    if (P.pausado('ingles', dia)) dia = a ? a.data : P.voltaDe('ingles', dia);
+    return { ...l, data: dia, hora: a && a.data === dia ? a.hora : l.hora, agenda: l.data === dia ? '' : l.data };
+  }
   // unidade em que o curso está: a da próxima aula; depois do fim, a última
-  const unidadeAtual = () => { const as = aulas(), l = as.find(x => x.data >= hoje()) || as[as.length - 1]; return l ? { u: l.u, e: l.e } : null; };
+  const unidadeAtual = () => { const as = aulas(), l = proxima() || as[as.length - 1]; return l ? { u: l.u, e: l.e } : null; };
+  // hoje: a aula que foi feita hoje e a que está marcada para hoje
+  function aulasDeHoje() {
+    const h = hoje(), c = aulaDe(h), px = proxima(), out = aulas().filter(l => l.feita === h && l !== c);
+    if (c && c.feita) out.push(c); else if (px && px.data === h) out.push(px);
+    return out;
+  }
+  const checagens = () => ({ ...P.tutoria.checagens(), ...progresso().checagens });
   const feitasDe = as => as.filter(l => l.feita).length;
   const testes = () => { const p = prog(); return p ? lista(p.estagios).map(e => { const t = e.teste || e.prova; return t && dataOk(t.data) ? { ...t, e } : null; }).filter(Boolean) : []; };
-  const ehSabadoDeSimulado = iso => { const p = prog(); return !!p && !!p.sabado && D.data(iso).getDay() === 6 && iso >= p.ini && iso <= p.fim; };
+  // sábado: prova externa nas datas do programa, checagem de regras no último do mês, simulado nos outros
+  function testeDoSabado(iso) {
+    const p = prog(), d = D.data(iso); if (!p || !p.sabado || d.getDay() !== 6 || iso < p.ini || iso > p.fim) return null;
+    const s = objeto(p.sabado), x = objeto(s.externo), r = objeto(s.regras);
+    if (lista(x.datas).includes(iso)) return { classe: 'externo', nome: 'prova externa', titulo: 'simulado (prova externa)', t: x.t, min: x.min, link: x.link };
+    if (r.t && D.soma(d, 7).getMonth() !== d.getMonth()) return { classe: 'regras', nome: 'checagem de regras', titulo: 'simulado (regras)', t: r.t, min: r.min };
+    return { classe: 'simulado', nome: 'simulado de sábado', titulo: 'simulado', t: s.t, min: s.min };
+  }
+  const quandoRegras = () => { for (let i = 0; i < 40; i++) { const d = D.iso(D.soma(new Date(), i)), t = testeDoSabado(d); if (t && t.classe === 'regras' && !P.tutoria.testeDoDia(d)) return quando(d); } return ''; };
   const simulados = () => registrosDe('aulas').filter(r => /simulado/i.test(tit(r)));
-  const situacao = l => l.feita ? ['feita', 'feita'] : l.data === hoje() ? ['hoje', l.min ? `hoje · ${P.fmtMin(l.min)}` : 'hoje'] : P.pausado('ingles', l.data) ? ['', 'na pausa'] : l.data < hoje() ? ['sem', l.min ? P.fmtMin(l.min) : 'sem registro'] : ['', quando(l.data)];
+  // o resultado que o professor gravou ou, sem ele, o registro feito à mão
+  const testeFeito = iso => { const x = P.tutoria.testeDoDia(iso), r = simulados().find(k => k.data === iso); return x ? { texto: P.tutoria.placar(x.dados), x } : r ? { texto: `${Number(r.dados.minutos) || 0} min${r.dados.nota != null ? ` · ${Number(r.dados.nota)}% de acerto` : ''}` } : null; };
+  const situacao = (l, px) => l.feita ? ['feita', 'feita'] : px && px.id === l.id && px.agenda ? ['', `a próxima: ${quando(px.data)}`] : l.data === hoje() ? ['hoje', l.min ? `hoje · ${P.fmtMin(l.min)}` : 'hoje'] : P.pausado('ingles', l.data) ? ['', 'na pausa'] : l.data < hoje() ? ['sem', l.min ? P.fmtMin(l.min) : 'sem registro'] : ['', quando(l.data)];
 
   // tempo de inglês naquele dia sem dizer a aula (sem título, ou só o nome do professor): pode ser desta
   const soltos = iso => S.registros.filter(r => doIngles(r) && r.data === iso && (!tit(r) || /^dr\.?$/i.test(tit(r)) || tit(r).toLowerCase() === I.professor.toLowerCase()));
 
+  async function desmarcar(id) { await gravarProg({ feitas: { ...progresso().feitas, [id]: false } }); P.render(); P.toast('Aula desmarcada. O tempo registrado continua contando.'); }
   function marcarAula(l) {
     if (!l) return;
+    if (l.feita && l.prof) return P.tutoria.verAula(l.prof, l);
     const p = prog(), chec = progresso().checagens[l.u.id], ja = !!l.feita, d0 = l.feita || (l.data <= hoje() ? l.data : hoje());
     // o tempo desta aula já está contado: com o nome dela, ou com outro título do curso no mesmo dia
     const temTempo = registrosDe('aulas').some(r => tit(r) === tituloRegistro(l)) || (ja && l.min > 0 && !soltos(d0).length);
@@ -125,7 +168,7 @@
         if (cx) f.elements.soltos.addEventListener('change', () => { f.elements.minutos.disabled = f.elements.soltos.checked; });
         upd();
         const x = f.querySelector('[data-x=desfazer]');
-        if (x) x.onclick = async () => { P.$('#dlg').close(); await gravarProg({ feitas: { ...progresso().feitas, [l.id]: false } }); P.render(); P.toast('Aula desmarcada. O tempo registrado continua contando.'); };
+        if (x) x.onclick = async () => { P.$('#dlg').close(); await desmarcar(l.id); };
       },
       aoEnviar: async f => {
         const data = f.elements.data.value; if (!data || data > hoje()) throw new Error('Escolha a data em que a aula aconteceu.');
@@ -149,17 +192,18 @@
 
   function registrarSimulado(iso) {
     const p = prog(); if (!p) return;
+    const ts = testeDoSabado(iso || hoje()) || { titulo: 'simulado', nome: 'simulado de sábado', t: objeto(p.sabado).t, min: objeto(p.sabado).min };
     P.dialogo({
-      titulo: 'Simulado de sábado',
-      corpo: `<p class="vazio" style="padding:0">${esc((p.sabado || {}).t || 'Prova de treino da semana.')}</p>
+      titulo: ts.nome[0].toUpperCase() + ts.nome.slice(1),
+      corpo: `<p class="vazio" style="padding:0">${esc(ts.t || 'Prova de treino da semana.')}</p>
         <div class="tres"><label class="campo"><span>Data</span><input type="date" name="data" value="${iso || hoje()}" max="${hoje()}" required></label>
-          <label class="campo"><span>Minutos</span><input type="number" min="0" max="600" name="minutos" value="${(p.sabado || {}).min || 60}"></label>
+          <label class="campo"><span>Minutos</span><input type="number" min="0" max="600" name="minutos" value="${Number(ts.min) || 60}"></label>
           <label class="campo"><span>Acerto (%)</span><input type="number" min="0" max="100" name="nota" placeholder="opcional"></label></div>`,
       rodape: `<button class="btn" type="button" data-fechar>Cancelar</button><button class="btn primario" value="ok">Registrar</button>`,
       aoEnviar: async f => {
         const n = f.elements.nota.value;
-        await P.registrar('estudo', f.elements.data.value, { trilha: 'ingles', minutos: Math.max(1, Math.round(Number(f.elements.minutos.value) || 1)), titulo: `${p.nome} · simulado`, ...(n === '' ? {} : { nota: Math.max(0, Math.min(100, Math.round(Number(n)))) }) });
-        P.toast('Simulado registrado.');
+        await P.registrar('estudo', f.elements.data.value, { trilha: 'ingles', minutos: Math.max(1, Math.round(Number(f.elements.minutos.value) || 1)), titulo: `${p.nome} · ${ts.titulo}`, ...(n === '' ? {} : { nota: Math.max(0, Math.min(100, Math.round(Number(n)))) }) });
+        P.toast('Resultado registrado.');
       }
     });
   }
@@ -235,23 +279,24 @@
   const linha = (a, t, meta, bts = '') => `<div class="bloco ing-linha">${a}<div class="corpo"><div class="titulo">${t}</div><div class="meta">${meta}</div></div>${bts ? `<span class="acoes">${bts}</span>` : ''}</div>`;
   const cartoes = () => (P.resumoCartoes ? P.resumoCartoes('ingles') : { total: 0, novos: 0, aprend: 0, rev: 0, hoje: 0, maduros: 0 });
 
-  // linha da aula de hoje (vai também para a tela Hoje)
-  function linhaAulaHoje() {
-    const l = aulaDe(hoje()); if (!l) return '';
-    return linha(anel(!!l.feita, l.min ? l.min / (Number(prog().minutos) || 60) : null), `${esc(prog().nome)} · ${esc(nomeAula(l))}`, `${l.hora ? esc(l.hora.replace(/^0/, '')) + ' · ' : ''}${esc(l.t)}${l.checagem ? ' · checagem da unidade' : ''}${l.min && !l.feita ? ` · ${P.fmtMin(l.min)} registrados` : ''}`,
-      l.feita ? '' : `<button class="btn pequeno primario" data-acao="ing-aula" data-id="${l.id}">Marcar como feita</button>`);
+  // linhas de hoje (vão também para a tela Hoje)
+  function linhaAula(l) {
+    const meta = l.feita ? (l.prof ? P.tutoria.resumo(l.prof) : '') || l.t : `${l.hora ? l.hora.replace(/^0/, '') + ' · ' : ''}${l.t}${l.checagem ? ' · checagem da unidade' : ''}${l.agenda ? ` · na agenda, era ${D.curta(l.agenda)}` : ''}${l.min ? ` · ${P.fmtMin(l.min)} registrados` : ''}`;
+    return linha(anel(!!l.feita, l.min ? l.min / (Number(prog().minutos) || 60) : null), `${esc(prog().nome)} · ${esc(nomeAula(l))}`, esc(meta),
+      !l.feita ? `<button class="btn pequeno primario" data-acao="ing-aula" data-id="${l.id}">Marcar como feita</button>` : l.prof ? `<button class="btn pequeno" data-acao="ing-aula" data-id="${l.id}">Ver</button>` : '');
   }
-  function linhaSimuladoHoje() {
-    if (!ehSabadoDeSimulado(hoje())) return '';
-    const s = simulados().find(r => r.data === hoje()), p = prog();
-    return linha(anel(!!s), `${esc(p.nome)} · simulado de sábado`, s ? `${s.dados.minutos} min${s.dados.nota != null ? ` · ${s.dados.nota}% de acerto` : ''}` : esc(p.sabado.t || ''), s ? '' : '<button class="btn pequeno primario" data-acao="ing-simulado">Registrar</button>');
+  function linhaSabado() {
+    const t = testeDoSabado(hoje()); if (!t) return '';
+    const s = testeFeito(hoje());
+    return linha(anel(!!s), `${esc(prog().nome)} · ${esc(t.nome)}`, esc(s ? s.texto : t.t || ''), s ? (s.x ? `<button class="btn pequeno" data-acao="tut-teste" data-id="${s.x.id}">Ver</button>` : '')
+      : `${t.link ? `<a class="btn pequeno" href="${esc(window.U.urlSegura(t.link))}" target="_blank" rel="noopener">Abrir</a>` : ''}<button class="btn pequeno primario" data-acao="ing-simulado">Registrar</button>`);
   }
 
   function semana() {
-    const p = prog(), ini = segunda(new Date()), isoIni = D.iso(ini), isoFim = D.iso(D.soma(ini, 6)), m = minutosPor(isoIni, isoFim), alvo = objeto(p && p.ritmo), sims = simulados();
+    const p = prog(), ini = segunda(new Date()), isoIni = D.iso(ini), isoFim = D.iso(D.soma(ini, 6)), m = minutosPor(isoIni, isoFim), alvo = objeto(p && p.ritmo), px = p ? proxima() : null;
     const dias = [...Array(7)].map((_, i) => {
-      const iso = D.iso(D.soma(ini, i)), l = aulaDe(iso), sab = !l && ehSabadoDeSimulado(iso), feito = l ? !!l.feita : sab ? sims.some(r => r.data === iso) : false;
-      const cls = feito ? 'ok' : l || sab ? (iso < hoje() ? 'sem' : 'plan') : '', nome = l ? `${nomeAula(l)}: ${l.t}` : sab ? 'Simulado de sábado' : 'Sem aula';
+      const iso = D.iso(D.soma(ini, i)), c = aulaDe(iso), l = px && px.data === iso && !(c && c.feita) ? px : c, sab = l ? null : testeDoSabado(iso), feito = l ? !!l.feita : sab ? !!testeFeito(iso) : false;
+      const cls = feito ? 'ok' : l || sab ? (iso < hoje() ? 'sem' : 'plan') : '', nome = l ? `${nomeAula(l)}: ${l.t}` : sab ? sab.nome[0].toUpperCase() + sab.nome.slice(1) : 'Sem aula';
       const dentro = l ? (l.letra === 'P' ? 'Prova' : l.letra) : sab ? 'S' : '';
       return `<div class="ing-dia${iso === hoje() ? ' hoje' : ''}"><small>${D.semanaCurta[D.soma(ini, i).getDay()]} ${D.soma(ini, i).getDate()}</small>${l || (sab && !feito && iso <= hoje())
         ? `<button type="button" class="${cls}" data-acao="${l ? 'ing-aula' : 'ing-simulado'}" ${l ? `data-id="${l.id}"` : `data-dia="${iso}"`} title="${esc(nome)}" aria-label="${esc(nome)}${feito ? ', feita' : ''}">${feito ? '✓' : ''}${dentro}</button>` : `<span class="${cls}" title="${esc(nome)}">${feito ? '✓' : ''}${dentro}</span>`}</div>`;
@@ -271,7 +316,7 @@
 
   P.vistas.ingles = () => {
     const p = prog(), n = etapaAtual(), et = ETAPAS[n - 1], mh = minutosPor(hoje(), hoje()), u = parou(), c = cartoes(), px = proxima(), at = unidadeAtual(), as = aulas(), t = testesNivel()[0];
-    const pend = c.novos + c.aprend + c.rev, semAula = p && !aulaDe(hoje()) && !ehSabadoDeSimulado(hoje());
+    const pend = c.novos + c.aprend + c.rev, deHoje = p ? aulasDeHoje() : [], semAula = p && !deHoje.some(l => !l.feita) && !testeDoSabado(hoje());
     const prox = testes().find(x => x.data >= hoje()), final = testes().slice(-1)[0];
     const hubs = [
       p ? P.cartaoPagina('ingles-aulas', [['Agora', esc(at ? onde(at) : '')], ['Próxima aula', px ? esc(quando(px.data, px.hora)) : 'curso concluído'], ['Aulas feitas', `${feitasDe(as)} de ${as.length}`]], p.nome) : '',
@@ -283,30 +328,31 @@
       <div class="hubs quatro">${hubs}</div>
       <div class="colunas duas"><div class="pilha">
         <section class="cartao"><h2>Hoje</h2><div class="lista">
-          ${P.pausado('ingles') ? '' : linhaAulaHoje() + linhaSimuladoHoje()}
-          ${semAula && px ? linha(anel(false, null, IC.calendario), `Sem aula do ${esc(p.nome)} hoje`, `Próxima: ${esc(quando(px.data, px.hora))} · ${esc(nomeAula(px))}`) : ''}
+          ${P.pausado('ingles') ? '' : deHoje.map(linhaAula).join('') + linhaSabado()}
+          ${semAula && px ? linha(anel(false, null, IC.calendario), deHoje.length ? `Próxima aula: ${esc(quando(px.data, px.hora))}` : `Sem aula do ${esc(p.nome)} hoje`, `${deHoje.length ? '' : `Próxima: ${esc(quando(px.data, px.hora))} · `}${esc(nomeAula(px))}${px.agenda ? ` · na agenda, era ${D.curta(px.agenda)}` : ''}`) : ''}
           ${linha(anel(mh.curso >= 20, mh.curso / 20), `${esc(I.curso)} · ${esc(et.nome)}`, `${mh.curso} de 20 min${u ? ` · parou na ${u.t}` : ''}`, `<button class="btn pequeno" data-acao="ing-curso">+1 aula</button>${mh.curso >= 20 ? '' : `<button class="btn pequeno primario" data-acao="ing-foco-curso">${IC.foco} 20 min</button>`}`)}
           ${c.total ? linha(anel(!pend, pend ? null : 1, IC.palavra), 'Cartões de inglês', pend ? `${conta(c.novos, 'novo', 'novos')} · ${c.aprend} aprendendo · ${c.rev} para revisar` : 'Tudo revisado hoje.', pend ? '<button class="btn pequeno primario" data-acao="anki-estudar" data-materia="ingles">Estudar</button>' : '') : ''}
         </div></section>
+        ${P.tutoria.cartaoUltima()}</div>
+        <div class="pilha">${semana()}
         <section class="cartao"><h2>Últimos registros</h2>${registrosDe().length ? `<div class="lista">${P.linhasRegistros(registrosDe().slice(0, 14), nomeRegistro)}</div>` : '<p class="vazio">O tempo de inglês aparece aqui.</p>'}</section></div>
-        <div class="pilha">${semana()}</div>
       </div>`;
   };
 
   // detalhes da unidade: o que ela trabalha
   const facetas = u => [['Gramática', u.gram], ['No trabalho', u.trab], ['No dia a dia', u.dia], ['Tarefa', u.tarefa]].filter(x => x[1]).map(([r, t]) => `<div class="ing-fac"><span>${r}</span><p>${esc(t)}</p></div>`).join('');
-  const pontos = as => `<div class="ing-aulas">${as.map(l => { const [c, r] = situacao(l); return `<button type="button" class="ing-aula ${c}" data-acao="ing-aula" data-id="${l.id}"><b>${l.letra === 'P' ? '★' : l.letra}</b><span>${esc(l.t)}</span><small>${esc(l.feita ? `feita, ${D.curta(l.feita)}` : r)}</small></button>`; }).join('')}</div>`;
+  const pontos = (as, px = proxima()) => `<div class="ing-aulas">${as.map(l => { const [c, r] = situacao(l, px); return `<button type="button" class="ing-aula ${c}" data-acao="ing-aula" data-id="${l.id}"><b>${l.letra === 'P' ? '★' : l.letra}</b><span>${esc(l.t)}</span><small>${esc(l.feita ? `feita, ${D.curta(l.feita)}` : r)}</small></button>`; }).join('')}</div>`;
   const regraDe = v => { const r = lista((prog() || {}).regras).filter(x => v >= (Number(x.min) || 0)).sort((a, b) => b.min - a.min)[0]; return r ? r.t : ''; };
 
   P.vistas['ingles-aulas'] = () => {
     const p = prog();
     if (!p) return topo('') + `<section class="cartao"><h2>Curso com professor</h2><p class="vazio">Quando o programa do curso (estágios, unidades e datas) estiver no Pauta, as aulas, as checagens e as provas aparecem aqui.</p></section>`;
-    const as = aulas(), at = unidadeAtual(), px = proxima(), ch = progresso().checagens, feitas = feitasDe(as), sem = as.filter(l => !l.feita && l.data < hoje() && !P.pausado('ingles', l.data)).length;
+    const as = aulas(), at = unidadeAtual(), px = proxima(), ch = checagens(), feitas = feitasDe(as), sem = as.filter(l => !l.feita && l.data < hoje() && !P.pausado('ingles', l.data) && !(px && px.id === l.id)).length;
     const doU = u => as.filter(l => l.u.id === u.id), prox = testes().find(x => x.data >= hoje());
     const unidade = u => { const l = doU(u), n = feitasDe(l), v = ch[u.id], agora = at && at.u.id === u.id;
       return `<details class="mod${n === l.length && l.length ? ' feito' : ''}" data-guarda="ing-${u.id}"><summary><span class="n">${n === l.length && l.length ? '✓' : esc(u.n || '')}</span><span class="corpo"><b>${esc(u.t)}</b><span class="vazio">${l.length ? periodo(l[0].data, l[l.length - 1].data) : ''} · ${n}/${l.length} aulas${v != null ? ` · checagem: ${v}%` : ''}</span></span>${agora ? '<span class="pilula lilas">agora</span>' : ''}</summary>
         <div class="mod-corpo"><div class="ing-facs">${facetas(u)}</div>${pontos(l)}${v != null ? `<p class="vazio" style="padding:8px 0 0">Checagem de ${v}%: ${esc(regraDe(v))}</p>` : ''}</div></details>`; };
-    return topo(`${esc(p.sub || '')}`, `${p.link ? `<a class="btn" href="${esc(window.U.urlSegura(p.link))}" target="_blank" rel="noopener">Syllabus completo</a>` : ''}${px && px.data === hoje() ? `<button class="btn primario" data-acao="ing-aula" data-id="${px.id}">Marcar a aula de hoje</button>` : ''}`) + `
+    return topo(`${esc(p.sub || '')}`, `${P.tutoria.elo('', 'btn')}${p.link ? `<a class="btn" href="${esc(window.U.urlSegura(p.link))}" target="_blank" rel="noopener">Syllabus completo</a>` : ''}${px && px.data === hoje() ? `<button class="btn primario" data-acao="ing-aula" data-id="${px.id}">Marcar a aula de hoje</button>` : ''}`) + `
       <section class="cartao ing-agora"><div class="kpis">
           <div class="kpi"><b class="num">${feitas}/${as.length}</b><span>aulas feitas</span></div>
           <div class="kpi"><b>${px ? esc(quando(px.data)) : 'fim'}</b><span>próxima aula${px ? ` · ${esc(px.hora.replace(/^0/, ''))} · ${px.letra === 'P' ? 'prova' : 'aula ' + px.letra}` : ''}</span></div>
@@ -343,17 +389,18 @@
   P.vistas['ingles-cartoes'] = () => topo('Frases das aulas e do curso, com repetição espaçada', '') + (P.partes.baralhosIngles ? P.partes.baralhosIngles() : '');
 
   P.vistas['ingles-nivel'] = () => {
-    const p = prog(), ts = testesNivel(), t0 = ts[0], ch = progresso().checagens, sims = simulados(), pv = testes();
+    const p = prog(), ts = testesNivel(), t0 = ts[0], ch = checagens(), T = P.tutoria, sims = [...T.testesDe('simulado', 'externo').map(x => ({ data: x.dados.data, h: T.linhaTeste(x) })),
+      ...simulados().filter(r => !r.dados.aula).map(r => ({ data: r.data, h: `<div class="item" data-acao="registro-editar" data-id="${r.id}"><div class="corpo"><div class="titulo">${D.curta(r.data)}</div><div class="meta">${Number(r.dados.minutos) || 0} min</div></div>${r.dados.nota != null ? `<b class="num">${Number(r.dados.nota)}%</b>` : ''}</div>` }))].sort((a, b) => b.data.localeCompare(a.data)), pv = testes();
     const us = p ? lista(p.estagios).flatMap(e => lista(e.unidades)).filter(u => ch[u.id] != null) : [];
     const cTestes = `<section class="cartao"><h2>Testes de nível</h2><div class="ing-niveis" aria-hidden="true">${NIVEIS.map(x => `<span class="${t0 && t0.dados.nivel === x ? 'atual' : t0 && NIVEIS.indexOf(x) < NIVEIS.indexOf(t0.dados.nivel) ? 'ok' : ''}${x === 'B1' ? ' meta' : ''}">${x}${x === 'B1' ? '<small>meta</small>' : t0 && t0.dados.nivel === x ? '<small>hoje</small>' : ''}</span>`).join('')}</div>
         ${ts.length ? `<div class="lista">${ts.map(t => `<div class="bloco"><span class="pilula lilas">${esc(t.dados.nivel)}</span><div class="corpo"><div class="titulo">${esc(t.dados.onde || 'Teste')}${t.dados.nota ? ' · ' + esc(t.dados.nota) : ''}</div><div class="meta">${D.curta(t.data)}</div></div><button class="btn pequeno" data-acao="registro-apagar" data-id="${t.id}" aria-label="Apagar teste">✕</button></div>`).join('')}</div>`
           : '<p class="vazio">Faça um teste para ter o ponto de partida.</p>'}</section>`;
     const cInicio = p && lista(p.diagnostico).length ? `<section class="cartao"><h2>Ponto de partida <span class="n">${esc(p.diagnosticoEm || '')}</span></h2><div class="lista">${lista(p.diagnostico).map(x => `<div class="bloco"><div class="corpo"><div class="titulo">${esc(x.h)}</div><div class="meta">${esc(x.r || '')}</div></div><span class="pilula">${esc(x.n)}</span></div>`).join('')}</div></section>` : '';
     const cProvas = pv.length ? `<section class="cartao"><h2>Provas do ${esc(p.nome)}</h2><div class="lista">${pv.map(x => `<div class="bloco"><span class="ing-letra">★</span><div class="corpo"><div class="titulo">${esc(x.nome)}</div><div class="meta">${esc(x.e.nome)}</div></div><span class="pilula${x.data < hoje() ? '' : ' lilas'}">${D.curta(x.data)}</span></div>`).join('')}</div></section>` : '';
-    const cChec = p ? `<section class="cartao"><h2>Checagens de unidade <span class="n">${us.length}</span></h2>${us.length ? `<div class="lista">${us.map(u => `<div class="bloco"><div class="corpo"><div class="titulo">${esc(rot(u))} · ${esc(u.t)}</div><div class="barra" style="margin-top:5px;--c:${ch[u.id] >= 80 ? 'var(--verde)' : ch[u.id] >= 60 ? '#FDAB3D' : 'var(--verm)'}"><i style="width:${ch[u.id]}%"></i></div></div><b class="num">${ch[u.id]}%</b></div>`).join('')}</div>` : '<p class="vazio">Na última sexta-feira de cada unidade, ao registrar a aula C, informe o resultado da checagem.</p>'}</section>` : '';
-    const cSim = p ? `<section class="cartao"><h2>Simulados de sábado <span class="n">${sims.length}</span><span class="dir"><button class="btn pequeno" data-acao="ing-simulado">Registrar</button></span></h2>${sims.length ? `<div class="lista">${sims.slice(0, 12).map(r => `<div class="item" data-acao="registro-editar" data-id="${r.id}"><div class="corpo"><div class="titulo">${D.curta(r.data)}</div><div class="meta">${Number(r.dados.minutos) || 0} min</div></div>${r.dados.nota != null ? `<b class="num">${Number(r.dados.nota)}%</b>` : ''}</div>`).join('')}</div>` : '<p class="vazio">Nenhum simulado registrado ainda.</p>'}</section>` : '';
+    const cChec = p ? `<section class="cartao"><h2>Checagens de unidade <span class="n">${us.length}</span></h2>${us.length ? `<div class="lista">${us.map(u => `<div class="bloco"><div class="corpo"><div class="titulo">${esc(rot(u))} · ${esc(u.t)}</div><div class="barra" style="margin-top:5px;--c:${ch[u.id] >= 80 ? 'var(--verde)' : ch[u.id] >= 60 ? '#FDAB3D' : 'var(--verm)'}"><i style="width:${ch[u.id]}%"></i></div></div><b class="num">${ch[u.id]}%</b></div>`).join('')}</div>` : '<p class="vazio">O resultado aparece aqui na última sexta-feira de cada unidade.</p>'}</section>` : '';
+    const cSim = p ? `<section class="cartao"><h2>Simulados de sábado <span class="n">${sims.length}</span><span class="dir"><button class="btn pequeno" data-acao="ing-simulado">Registrar</button></span></h2>${sims.length ? `<div class="lista">${sims.slice(0, 12).map(x => x.h).join('')}</div>` : '<p class="vazio">Nenhum simulado registrado ainda.</p>'}</section>` : '';
     return topo('Provas do curso, checagens de unidade e testes de nível', `<button class="btn primario" data-acao="ingles-teste">${IC.mais} Teste de nível</button>`) +
-      `<div class="colunas duas"><div class="pilha">${cTestes}${cSim}${cInicio}</div><div class="pilha">${cProvas}${cChec}</div></div>`;
+      `<div class="colunas duas"><div class="pilha">${cTestes}${p ? T.cartaoRegras(quandoRegras()) : ''}${cSim}</div><div class="pilha">${cProvas}${cChec}${cInicio}</div></div>`;
   };
 
   // ------------------------------------------------------------------
@@ -375,19 +422,18 @@
   P.marcosIngles = (ini, fim) => testes().filter(t => t.data >= ini && t.data <= fim).map(t => ({ data: t.data, titulo: `Inglês: ${t.nome}`, sub: `${prog().nome} · ${t.e.nome}`, feito: aulas().some(l => l.e.id === t.e.id && l.data === t.data && l.feita) }));
   P.sugestoesFoco = P.sugestoesFoco || {};
   P.sugestoesFoco.ingles = () => {
-    const p = prog(), l = aulaDe(hoje()) || (p && aulas().filter(x => x.data <= hoje() && !x.feita).slice(-1)[0]);
+    const p = prog(), l = p && (aulasDeHoje().find(x => !x.feita) || aulas().filter(x => x.data <= hoje() && !x.feita).slice(-1)[0]);
     return [p ? (l && !l.feita ? tituloRegistro(l) : `${p.nome} · revisão`) : '', `${I.curto} · ${ETAPAS[etapaAtual() - 1].nome}`];
   };
   P.ganchos.hojeGrupos.push(() => {
     if (P.pausado('ingles')) return null;
-    const l = aulaDe(hoje()), itens = [];
-    if (l) itens.push({ id: 'ing:aula', html: linhaAulaHoje(), feito: !!l.feita, ordem: -1 });
-    if (ehSabadoDeSimulado(hoje())) itens.push({ id: 'ing:simulado', html: linhaSimuladoHoje(), feito: simulados().some(r => r.data === hoje()), ordem: -1 });
+    const itens = aulasDeHoje().map(l => ({ id: l.feita && l.data !== hoje() ? 'ing:' + l.id : 'ing:aula', html: linhaAula(l), feito: !!l.feita, ordem: -1 }));
+    if (testeDoSabado(hoje())) itens.push({ id: 'ing:simulado', html: linhaSabado(), feito: !!testeFeito(hoje()), ordem: -1 });
     return itens.length ? { id: 'estudos', titulo: 'Estudos', ic: IC.estudos, cor: '#6161FF', ordem: 20, itens } : null;
   });
   P.ganchos.adicionar.push({ r: 'Aula de inglês', i: IC.ingles, fn: () => {
     const p = prog(); if (!p) return registrarCurso();
-    const l = aulaDe(hoje()) || aulas().filter(x => x.data < hoje() && !x.feita).slice(-1)[0] || proxima();
+    const l = aulasDeHoje().find(x => !x.feita) || aulas().filter(x => x.data < hoje() && !x.feita).slice(-1)[0] || proxima();
     P.dialogo({ titulo: 'Aula de inglês', corpo: `<div class="lista">${l && !l.feita ? `<button type="button" class="item recebido-op" data-op="aulas"><div class="corpo"><div class="titulo">${esc(p.nome)}</div><div class="meta">${esc(nomeAula(l))} · ${esc(quando(l.data))}</div></div></button>` : ''}
         <button type="button" class="item recebido-op" data-op="curso"><div class="corpo"><div class="titulo">${esc(I.curso)}</div><div class="meta">Etapa ${etapaAtual()}, ${esc(ETAPAS[etapaAtual() - 1].nome)}</div></div></button>
         ${p.sabado ? '<button type="button" class="item recebido-op" data-op="simulado"><div class="corpo"><div class="titulo">Simulado</div><div class="meta">Prova de treino do sábado</div></div></button>' : ''}</div>`,
@@ -396,7 +442,7 @@
 
   Object.assign(P.acoes, {
     'ir-ingles': () => P.irPara('ingles'),
-    'ing-aula': d => marcarAula(aulas().find(l => l.id === d.id)),
+    'ing-aula': d => { const px = proxima(); marcarAula(px && px.id === d.id ? px : aulas().find(l => l.id === d.id)); },
     'ing-simulado': d => registrarSimulado(d && d.dia),
     'ing-curso': () => registrarCurso(),
     'ing-foco-curso': () => P.iniciarFoco({ trilha: 'ingles', bloco: 20, blocos: 1, titulo: `${I.curto} · ${ETAPAS[etapaAtual() - 1].nome}` }),
@@ -405,5 +451,5 @@
     'ingles-teste': () => registrarTeste(),
     'ingles-etapa': () => concluirEtapa()
   });
-  P.ingles = { aulas, proxima, unidadeAtual, minutosPor, cursoDe, parou }; // usado nos testes
+  P.ingles = { prog, aulas, nomeAula, desmarcar, proxima, unidadeAtual, testeDoSabado, minutosPor, cursoDe, parou }; // tutoria.js e testes
 })();

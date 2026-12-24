@@ -1,10 +1,22 @@
-PAUTA (v2.34)
+PAUTA (v2.35)
 Metas, tarefas, agenda, estudos, treinos, casa, carreira e bibliografia em um app
 só, com os mesmos dados no celular e no computador.
 
 O código é público; os dados não. Tudo o que é de quem usa (nomes de cursos, de
 pessoas e de lugares, identificadores das integrações) fica no banco, protegido por
 login, e entra na tela depois da entrada. Aqui só existem nomes genéricos.
+
+NOVO NA 2.35 (aulas de inglês com professor)
+- No fim da aula, o professor grava direto no banco: cartões, lição de casa, tempo e
+  resultado aparecem no app sem digitar nada. O cronômetro vale primeiro; só entra o
+  tempo que faltou, e gravar de novo a mesma aula não repete nada.
+- Inglês > Visão geral mostra a última aula: foco da próxima, lição, escuta e o que
+  mais apareceu nas correções. Tocar numa aula feita abre os detalhes.
+- A próxima aula é a que o professor disse, mesmo quando a agenda marcava outra. A
+  lição vale até a próxima aula e nunca aparece como atrasada.
+- Sábados: simulado, checagem de regras no último do mês e prova externa nas datas do
+  programa, com os resultados em Nível e testes.
+- Importar cartões em lote não repete frase que já está no baralho.
 
 NOVO NA 2.34 (segurança)
 - A sessão termina dois dias depois da entrada. O que ainda não subiu espera na fila

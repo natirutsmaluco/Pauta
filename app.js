@@ -6,7 +6,7 @@
   const { D, esc } = U;
   const $ = (s, r = document) => r.querySelector(s);
   const $$ = (s, r = document) => [...r.querySelectorAll(s)];
-  const VERSAO = '2.34';
+  const VERSAO = '2.35';
 
   const STATUS = ['A fazer', 'Em andamento', 'Feito', 'Adiado'];
   const STATUS_BIB = ['A ler', 'Lendo', 'Lido', 'Fichado'];
@@ -319,7 +319,7 @@
     const a = areaDe(t.area_id), feito = t.status === 'Feito';
     const passou = !feito && t.prazo && t.prazo < D.hoje(), atrasada = passou && P.tarefaAtrasada(t);
     const etapa = etapaDe(t);
-    const prazo = t.prazo ? `<span class="${atrasada ? 'atrasada' : ''}">${atrasada ? 'venceu ' + D.relativo(t.prazo) : passou ? 'era para ' + D.curta(t.prazo) : D.relativo(t.prazo)}${t.hora ? ' às ' + D.hora(t.hora) : ''}</span>` : 'sem prazo';
+    const prazo = t.prazo ? `<span class="${atrasada ? 'atrasada' : ''}">${atrasada ? 'venceu ' + D.relativo(t.prazo) : passou ? (P.licaoDeCasa && P.licaoDeCasa(t) ? 'para a próxima aula' : 'era para ' + D.curta(t.prazo)) : D.relativo(t.prazo)}${t.hora ? ' às ' + D.hora(t.hora) : ''}</span>` : 'sem prazo';
     const anexos = P.anexosDe ? P.anexosDe('tarefa', t.id).length : 0;
     const meta = [`<span class="ponto" style="--c:${a.cor}"></span> ${esc(a.nome)}`, prazo,
       t.lembrete && !feito ? `<span title="Lembrete">${IC.sino.replace('<svg', '<svg style="width:13px;height:13px;vertical-align:-2px"')} ${D.curta(t.lembrete)} ${t.lembrete.slice(11, 16)}</span>` : '',
