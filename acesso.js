@@ -88,7 +88,7 @@
     if (passo === 'link') { await S.db.recuperar(v('email_link').trim()); return irPasso('senha', 'Se existir uma conta com esse e-mail, o link chega em alguns minutos. Ele vale por pouco tempo e só uma vez.'); }
     if (passo === 'nova') {
       const m = await conferirSenha(v('nova'), emailDoLink, f); if (m) return dizer(m, true);
-      const s = v('nova'); await S.db.trocarSenha(s); f.elements.nova.value = ''; anotarSenha(s, emailDoLink); await entrou(); P.toast('Senha trocada. Os outros aparelhos saíram da conta.');
+      const s = v('nova'); await S.db.trocarSenha(s); f.elements.nova.value = ''; anotarSenha(s, emailDoLink); if (P.esquecerOutros) P.esquecerOutros(); await entrou(); P.toast('Senha trocada. Os outros aparelhos saíram da conta.');
     }
   }
   let aberto = false, noLugar = null;
@@ -212,7 +212,7 @@
           const m = await conferirSenha(nova, emailDaConta(), f); if (m) { P.toast(m, { tipo: 'erro', duracao: 10000 }); return false; }
         }
         if (!await confirmarPessoa(f, 'atual')) return false;
-        f.dataset.feito = '1'; await S.db.trocarSenha(nova); anotarSenha(nova, emailDaConta()); avisado = false; info = null; P.toast('Senha trocada. Os outros aparelhos saíram da conta.'); P.render();
+        f.dataset.feito = '1'; await S.db.trocarSenha(nova); anotarSenha(nova, emailDaConta()); if (P.esquecerOutros) P.esquecerOutros(); avisado = false; info = null; P.toast('Senha trocada. Os outros aparelhos saíram da conta.'); P.render();
       }
     });
   }
@@ -303,8 +303,9 @@
   Object.assign(P.acoes, {
     'sg-entrar': entrarDeNovo, 'sg-senha': trocarSenha, 'sg-ligar': () => ligarFator(), 'sg-desligar': d => desligarFator(d.id), 'sg-todos': () => { todos = true; P.render(); },
     'sg-outros': async () => {
-      if (!await P.confirmar('Encerrar a sessão em todos os outros aparelhos? Este continua.', 'Encerrar')) return;
-      try { await S.db.sairDosOutros(); P.toast('Os outros acessos foram encerrados.'); info = null; P.render(); } catch (e) { P.toast(e.message, 'erro'); }
+      if (!await P.confirmar('Encerrar a sessão e os avisos em todos os outros aparelhos? Este continua.', 'Encerrar')) return;
+      const semBanco = info && info.semBanco; // sem as proteções do banco, a credencial já emitida ainda vale até vencer
+      try { await S.db.sairDosOutros(); if (P.esquecerOutros) await P.esquecerOutros(); P.toast(semBanco ? 'Os outros acessos terminam em até uma hora e deixam de receber avisos.' : 'Os outros acessos foram encerrados e deixam de receber avisos.'); info = null; P.render(); } catch (e) { P.toast(e.message, 'erro'); }
     }
   });
   P.acesso = { fraqueza, vazou, vigiar }; // usado nos testes

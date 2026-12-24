@@ -78,6 +78,13 @@
       estado = 'inativo'; P.render(); P.toast('Notificações desligadas neste aparelho.');
     } catch (e) { P.toast(e.message, 'erro'); }
   }
+  // ao encerrar os outros acessos: um aparelho perdido também para de mostrar avisos. Quem entrar de novo se inscreve sozinho
+  P.esquecerOutros = async () => {
+    try {
+      const reg = 'serviceWorker' in navigator && await navigator.serviceWorker.getRegistration(), sub = reg && reg.pushManager && await reg.pushManager.getSubscription();
+      await S.db._req('/rest/v1/push_inscricoes?' + (sub ? 'endpoint=neq.' + encodeURIComponent(sub.endpoint) : 'id=not.is.null'), { metodo: 'DELETE' });
+    } catch (e) { console.warn(e); }
+  };
   // ao sair da conta: este aparelho para de receber avisos (os outros continuam)
   P.esquecerAparelho = async () => {
     try {
